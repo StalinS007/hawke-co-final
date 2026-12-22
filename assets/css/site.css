@@ -172,3 +172,5 @@ h1{font-size:clamp(2.6rem,min(5.1vw,9.2svh),4.55rem);line-height:.96}
  .hero__copy{padding-block:6px}.hero h1{font-size:clamp(2.6rem,4.3vw,3.5rem)}.hero .lede{margin:8px 0 12px;font-size:1.05rem}.ask{margin-bottom:14px}.ask label{margin-bottom:7px;font-size:1.1rem}.ask textarea{padding-block:10px}.ask__go{min-height:46px}.ask__chips{margin-top:9px}.ask__chips button{min-height:38px;padding:5px 12px;font-size:.9rem}.hero .proof{margin-top:12px}
  .anat__in{min-height:calc(100svh - var(--navh));padding-block:18px 14px;grid-template-rows:0 auto auto 1fr}.anat h2{font-size:clamp(2.2rem,3.7vw,3rem)}.anat h2 br{display:none}.anat__sub{margin:6px 0 10px}.regions{gap:8px}.regions button{min-height:48px;padding-block:6px}.anat__right{margin-top:12px}.card__pic{width:112px}.card__in{padding:10px 16px}
 }
+.card--bare{grid-template-columns:minmax(0,1fr) auto}.card--bare .card__do .btn{white-space:nowrap}
+@media (max-width:560px){.card--bare{grid-template-columns:minmax(0,1fr)}.card--bare .card__do{padding-top:0}}

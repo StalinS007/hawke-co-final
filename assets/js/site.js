@@ -70,7 +70,7 @@
     const find = '<button class="btn btn--line" data-find>Find the right clinician for you</button>';
     if (!r) { panel.innerHTML = `<div class="card card--idle"><div class="card__in"><h3>Not sure where to start?</h3><p>Two quick questions, then we’ll suggest who to see.</p></div><div class="card__do">${find}</div></div>`; return; }
     const p = loose ? null : TEAM[r.who];
-    panel.innerHTML = `<div class="card" style="--cc:${p ? p.c : '#000'}">${p ? `<div class="card__pic"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"></div>` : ''}
+    panel.innerHTML = `<div class="card${p ? '' : ' card--bare'}" style="--cc:${p ? p.c : '#000'}">${p ? `<div class="card__pic"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"></div>` : ''}
       <div class="card__in">${you}<h3>${loose || r.label}</h3>${loose ? '<p>Each client undergoes a personalised assessment, leading to a custom treatment plan.</p>' : `<p class="card__list">${r.list.join(', ')}</p><p>${p ? `<b>${p.name}.</b> ${r.why}` : r.text}</p>`}</div>
       <div class="card__do"><a class="btn btn--red" href="${p ? p.url : NOOKAL}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>${p ? '' : find}</div></div>`;
   };
