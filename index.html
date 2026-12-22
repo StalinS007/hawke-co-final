@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/site.css?v=13">
+<link rel="stylesheet" href="assets/css/site.css?v=16">
 <script>document.documentElement.classList.add('js'); try { history.scrollRestoration = 'manual'; } catch (e) {}</script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.js"}}</script>
 </head>
@@ -50,13 +50,22 @@
 <main id="main">
 
 <section class="hero" id="top">
+  <div class="hero__bg" aria-hidden="true"><video id="film" autoplay muted loop playsinline preload="auto" poster="assets/media/motion-poster.jpg" tabindex="-1"><source src="assets/media/motion.mp4" type="video/mp4"></video></div>
   <div class="wrap hero__in">
     <div class="hero__copy">
       <h1>Back to your peak and beyond.</h1>
       <p class="lede">Physiotherapy with a collaborative approach. Customised physiotherapy that fits your goals.</p>
+      <form class="ask" id="ask" autocomplete="off">
+        <label for="askText">What’s wrong? Write it in your own words.</label>
+        <div class="ask__row">
+          <textarea id="askText" rows="1" maxlength="400" enterkeyhint="go" placeholder="My lower back hurts"></textarea>
+          <button class="ask__go" type="submit" aria-label="Show me on the body"><span>Show me</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+        </div>
+        <div class="ask__say" id="askSay" role="status" hidden></div>
+      </form>
       <div class="fork">
         <a class="btn btn--red btn--lg" data-nookal="any" target="_blank" rel="noopener">Book now</a>
-        <button class="btn btn--line btn--lg" data-find>Find the right clinician for you</button>
+        <button class="btn btn--glass btn--lg" data-find>Find the right clinician for you</button>
       </div>
       <a class="proof" href="https://www.google.com/maps/search/?api=1&amp;query=Hawke+%26+Co+Physiotherapy+Cowandilla" target="_blank" rel="noopener">
         <span class="stars" aria-hidden="true">★★★★★</span><span><b>5.0</b> from 59 Google reviews</span><span class="proof__n"><b>6,000+</b> people helped</span>
@@ -85,9 +94,9 @@
         </div>
       </article>
       <div class="crew__count"><span class="hang" aria-hidden="true"><i></i><i></i><i></i></span><p><b>6,000+</b> people helped</p></div>
-      <button class="crew__pause" id="crewPause" type="button" aria-label="Pause the moving photos"><i></i><i></i></button>
     </div>
   </div>
+  <button class="hero__pause" id="filmPause" type="button">Pause movement</button>
 </section>
 <div class="bands" aria-hidden="true"><i></i><i></i><i></i></div>
 
@@ -98,8 +107,7 @@
     <ul class="values"><li>Trust</li><li>Reciprocity</li><li>Effectiveness</li><li>Humility</li><li>Clarity</li></ul>
   </div>
   <div class="motion__vid">
-    <video id="film" autoplay muted loop playsinline preload="metadata" poster="assets/media/motion-poster.jpg" aria-hidden="true" tabindex="-1"><source src="assets/media/motion.mp4" type="video/mp4"></video>
-    <button class="motion__pause" id="filmPause" aria-pressed="false">Pause video</button>
+    <img src="assets/img/hands.jpg" alt="Anthony assessing a client’s shoulder movement" width="1350" height="1080" loading="lazy">
   </div>
 </section>
 
@@ -279,6 +287,7 @@
   <div class="find__body" id="findBody"></div>
   <p class="find__skip">Know who you want to see? <a data-nookal="any" target="_blank" rel="noopener">Book now</a> or call <a href="tel:0425070322">0425 070 322</a></p>
 </dialog>
-<script src="assets/js/site.js?v=11" defer></script>
+<script src="assets/js/problem.js?v=2" defer></script>
+<script src="assets/js/site.js?v=13" defer></script>
 </body>
 </html>

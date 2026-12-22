@@ -38,16 +38,15 @@
   $('#year').textContent = new Date().getFullYear();
 
   /* the three physios take turns in the big spot, lean with the pointer, and come forward when tapped */
-  const crew = $('#crew'), cards = $$('.phys', crew), cp = $('#crewPause');
+  const crew = $('#crew'), cards = $$('.phys', crew);
   let lead = 0, still = calm, over = false, seen = true, holdTo = 0;
   const seat = () => cards.forEach((c, i) => { c.dataset.slot = (i - lead + 3) % 3; });
-  const stillLabel = () => { crew.classList.toggle('is-still', still); cp.setAttribute('aria-pressed', String(still)); cp.setAttribute('aria-label', still ? 'Play the moving photos' : 'Pause the moving photos'); };
-  seat(); stillLabel();
+  seat();
   cards.forEach((c, i) => { $('.phys__hit', c).onclick = () => { lead = i; holdTo = Date.now() + 12000; seat(); if (document.activeElement === $('.phys__hit', c) || document.activeElement === document.body) $('.phys__book', c).focus({ preventScroll: true }); }; });
-  cp.onclick = () => { still = !still; stillLabel(); };
   crew.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true; }); crew.addEventListener('pointerleave', () => { over = false; });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(crew);
-  setInterval(() => { if (still || over || !seen || document.hidden || Date.now() < holdTo || crew.querySelector(':focus-visible')) return; lead = (lead + 1) % 3; seat(); }, 4000);
+  setInterval(() => { if (still || over || !seen || document.hidden || Date.now() < holdTo || crew.querySelector(':focus-visible') || document.activeElement === $('#askText')) return; lead = (lead + 1) % 3; seat(); }, 4000);
+  const bring = who => { const i = cards.findIndex(c => c.dataset.who === who); if (i > -1) { lead = i; holdTo = Date.now() + 12000; seat(); } };
   if (!calm && matchMedia('(hover: hover) and (pointer: fine)').matches) {
     const depth = [0.022, -0.034, 0.05]; let raf = 0;
     $('.hero').addEventListener('pointermove', e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
@@ -65,16 +64,21 @@
     const b = document.createElement('button'); b.type = 'button'; b.dataset.region = r.id; b.textContent = r.label; b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--rc', colour(r)); list.append(b);
     if (r.who) { const d = document.createElement('div'); d.className = 'pin'; d.dataset.pin = r.id; d.style.setProperty('--rc', colour(r)); d.hidden = true; d.innerHTML = `<button type="button" data-region="${r.id}" aria-label="${r.label}" title="${r.label}"></button>`; pins.append(d); }
   });
+  let wrote = '', loose = '';
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const drawPanel = r => {
+    const you = wrote ? `<p class="card__you">${esc(wrote)}</p>` : '';
+    if (r && loose) { panel.innerHTML = `<div class="card"><div class="card__in">${you}<h3>${loose}</h3><p style="margin-top:8px">Each client undergoes a personalised assessment, leading to a custom treatment plan.</p><a class="btn btn--red" href="${NOOKAL}" target="_blank" rel="noopener">Book now</a><button class="card__alt" data-find>Find the right clinician for you</button></div></div>`; return; }
     if (!r) { panel.innerHTML = `<div class="card"><div class="card__in"><h3>Not sure where to start?</h3><p style="margin-top:8px">Two quick questions, then we’ll suggest who to see.</p><button class="btn btn--red" data-find>Find the right clinician for you</button></div></div>`; return; }
     const p = TEAM[r.who];
     panel.innerHTML = `<div class="card" style="--cc:${p ? p.c : '#000'};--ct:${p ? p.t : '#fff'}">
       ${p ? `<div class="card__who"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"><div><b>${p.name}</b><span>${r.why}</span></div></div>` : ''}
-      <div class="card__in"><h3>${r.label}</h3><ul>${r.list.map(x => `<li>${x}</li>`).join('')}</ul>${r.text ? `<p>${r.text}</p>` : ''}
+      <div class="card__in">${you}<h3>${r.label}</h3><ul>${r.list.map(x => `<li>${x}</li>`).join('')}</ul>${r.text ? `<p>${r.text}</p>` : ''}
       <a class="btn btn--red" href="${link(r.who)}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>
       ${p ? '' : '<button class="card__alt" data-find>Find the right clinician for you</button>'}</div></div>`;
   };
-  const pick = (id, { from3d = false } = {}) => {
+  const pick = (id, { from3d = false, text = '', as = '' } = {}) => {
+    wrote = text; loose = as;
     region = REGIONS.find(r => r.id === id) || null;
     $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id)));
     anat.classList.toggle('has-region', !!region); drawPanel(region);
@@ -102,6 +106,33 @@
   };
   new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load(); } }, { rootMargin: '900px' }).observe(anat);
 
+  /* "What's wrong?" box: reads the words on this device only and sends nothing anywhere */
+  const ask = $('#ask'), box = $('#askText'), say = $('#askSay');
+  const show3d = (id, as, text) => {
+    const r = REGIONS.find(x => x.id === id); if (r && r.who && !as) bring(r.who);
+    pick(id, { text, as }); say.hidden = true;
+    const spot = () => (innerWidth > 1040 ? anat : stage).getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - (innerWidth > 1040 ? 0 : 8);
+    let moved = false; const mine = () => { moved = true; };
+    ['wheel', 'touchmove'].forEach(ev => addEventListener(ev, mine, { once: true, passive: true }));
+    scrollTo({ top: spot(), behavior: calm ? 'instant' : 'smooth' });
+    // a busy phone can drop the smooth scroll, so make sure we arrive
+    setTimeout(() => { if (!moved && Math.abs(scrollY - spot()) > 30) scrollTo({ top: spot(), behavior: 'instant' }); }, 1600);
+  };
+  const reply = (html, stop) => { say.className = 'ask__say' + (stop ? ' ask__say--stop' : ''); say.innerHTML = html; say.hidden = false; };
+  const choices = list => `<div class="ask__pick">${list.map(h => `<button type="button" data-go="${h.id}" data-as="${h.as || ''}">${h.name}</button>`).join('')}</div>`;
+  const grow = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
+  box.oninput = grow;
+  box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); } };
+  let timer = 0;
+  ask.onsubmit = e => {
+    e.preventDefault(); clearTimeout(timer); const text = box.value.trim(); if (!text) { box.focus(); return; }
+    const m = window.readProblem(text);
+    if (m.urgent) return reply(m.urgent === 'mind' ? 'Please talk to someone now. Call Lifeline on <a href="tel:131114">13 11 14</a>, or <a href="tel:000">000</a> if you’re in danger.' : 'That can need a doctor straight away. If it’s happening now, call <a href="tel:000">000</a>. For health advice any time, call healthdirect on <a href="tel:1800022222">1800 022 222</a>.', true);
+    if (m.hits.length === 1) { const h = m.hits[0]; box.blur(); reply(`${h.name}. Taking you there now.`); timer = setTimeout(() => show3d(h.id, h.as, text), calm ? 0 : 750); return; }
+    reply((m.hits.length ? 'Which one is bothering you most?' : 'Where do you feel it most?') + choices(m.hits.length ? m.hits.slice(0, 4) : REGIONS.slice(0, 6).map(r => ({ id: r.id, name: r.label }))));
+  };
+  say.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show3d(b.dataset.go, b.dataset.as, box.value.trim()); };
+
   /* puzzle */
   const puzzle = $('#puzzle');
   new IntersectionObserver(([e], o) => { if (e.isIntersecting) { puzzle.classList.add('is-in'); o.disconnect(); } }, { threshold: 0.45 }).observe(puzzle);
@@ -123,7 +154,7 @@
   document.addEventListener('click', e => {
     const f = e.target.closest('[data-find]'); if (!f) return;
     back = f; menu(false); q = {}; dlg.showModal(); document.documentElement.style.overflow = 'hidden';
-    if (region && f.closest('#panel')) { q.r = region.id; ask2(); } else ask1();
+    if (region && !loose && f.closest('#panel')) { q.r = region.id; ask2(); } else ask1();
   });
   dlg.addEventListener('click', e => {
     if (e.target === dlg || e.target.closest('#findClose')) return dlg.close();
@@ -132,13 +163,15 @@
   });
   dlg.addEventListener('close', () => { document.documentElement.style.overflow = ''; if (back && document.contains(back)) back.focus({ preventScroll: true }); });
 
-  /* film: some phones block autoplay, so it also starts on the first tap or scroll */
-  const film = $('#film'), fp = $('#filmPause'); let held = calm;
-  const sync = () => { fp.textContent = film.paused ? 'Play video' : 'Pause video'; fp.setAttribute('aria-pressed', String(film.paused)); };
-  const go = () => { if (!held && film.paused) film.play().catch(() => {}); };
-  film.muted = true; film.onplay = film.onpause = sync;
-  fp.onclick = e => { e.stopPropagation(); held = !film.paused; held ? film.pause() : film.play().catch(() => {}); };
-  if (calm) { film.removeAttribute('autoplay'); film.pause(); } else { go(); ['pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, go, { passive: true })); }
+  /* film: some phones block autoplay, so it also starts on the first tap or scroll. One button stops the film and the cards. */
+  const film = $('#film'), fp = $('#filmPause');
+  const sync = () => { fp.textContent = still ? 'Play movement' : 'Pause movement'; crew.classList.toggle('is-still', still); };
+  const go = () => { if (!still && film.paused) film.play().catch(() => {}); };
+  film.muted = true;
+  fp.onclick = () => { still = !still; still ? film.pause() : go(); sync(); };
+  if (calm) { film.removeAttribute('autoplay'); film.pause(); } else go();
+  ['pointerup', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, e => { if (!fp.contains(e.target)) go(); }, { passive: true }));
+  new IntersectionObserver(([e]) => { e.isIntersecting ? go() : film.pause(); }).observe($('.hero'));
   sync();
 
   const top = () => scrollTo({ top: 0, behavior: 'instant' });
