@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/site.css?v=16">
+<link rel="stylesheet" href="assets/css/site.css?v=21">
 <script>document.documentElement.classList.add('js'); try { history.scrollRestoration = 'manual'; } catch (e) {}</script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.js"}}</script>
 </head>
@@ -56,12 +56,13 @@
       <h1>Back to your peak and beyond.</h1>
       <p class="lede">Physiotherapy with a collaborative approach. Customised physiotherapy that fits your goals.</p>
       <form class="ask" id="ask" autocomplete="off">
-        <label for="askText">What’s wrong? Write it in your own words.</label>
+        <label for="askText">How can we help with your pain?</label>
         <div class="ask__row">
-          <textarea id="askText" rows="1" maxlength="400" enterkeyhint="go" placeholder="My lower back hurts"></textarea>
-          <button class="ask__go" type="submit" aria-label="Show me on the body"><span>Show me</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+          <textarea id="askText" rows="1" maxlength="400" enterkeyhint="go" placeholder="e.g. lower back, shoulder"></textarea>
+          <button class="ask__go" type="submit" aria-label="Go, show me on the body">Go<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M10 4l4 4-4 4"/></svg></button>
         </div>
         <div class="ask__say" id="askSay" role="status" hidden></div>
+        <div class="ask__chips" id="askChips"><button type="button">Lower back</button><button type="button">Shoulder</button><button type="button">Headache</button><button type="button">Neck</button><button type="button">Knee</button><button type="button">Hamstring</button></div>
       </form>
       <div class="fork">
         <a class="btn btn--red btn--lg" data-nookal="any" target="_blank" rel="noopener">Book now</a>
@@ -114,14 +115,13 @@
 <section class="anat" id="where">
   <div class="anat__stage" id="stage">
     <img class="anat__poster" id="poster" src="assets/img/anatomy-poster.webp" alt="" loading="lazy">
-    <div id="pins"></div>
     <p class="anat__name" id="muscleName" aria-live="polite"></p>
     <p class="anat__load" id="load">Loading 3D anatomy</p>
   </div>
   <div class="wrap anat__in">
     <div class="anat__left">
       <h2>Where does it hurt?</h2>
-      <p class="anat__sub">Choose an area, or turn the body and tap a muscle.</p>
+      <p class="anat__sub">Choose an area.</p>
       <div class="regions" id="regions" role="group" aria-label="Choose an area"></div>
     </div>
     <div class="anat__right" id="panel" aria-live="polite"></div>
@@ -287,7 +287,7 @@
   <div class="find__body" id="findBody"></div>
   <p class="find__skip">Know who you want to see? <a data-nookal="any" target="_blank" rel="noopener">Book now</a> or call <a href="tel:0425070322">0425 070 322</a></p>
 </dialog>
-<script src="assets/js/problem.js?v=2" defer></script>
-<script src="assets/js/site.js?v=13" defer></script>
+<script src="assets/js/problem.js?v=3" defer></script>
+<script src="assets/js/site.js?v=19" defer></script>
 </body>
 </html>

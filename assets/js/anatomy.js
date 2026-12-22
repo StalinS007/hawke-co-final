@@ -24,10 +24,18 @@ export const VIEWS = {
     pin: [0.09, 0.66, -0.08], view: [0.68, 1.12, 162, 0.04, 0] },
   leg: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus|flexor hallucis longus'),
     pin: [-0.1, 0.32, 0.03], view: [0.3, 1.0, 222, 0.06, 0] },
-  postop: { xray: true, on: rx('femur|patella|tibia|fibula|hip bone|humerus|scapula|clavicle'), view: [0.83, 3.42, 28, 0.05, 0] },
-  persistent: { view: [0.83, 3.42, -24, 0.05, 0] }
+  postop: { xray: true, view: [0.83, 3.42, 28, 0.05, 0] },
+  persistent: { whole: true, view: [0.83, 3.42, -24, 0.05, 0] },
+  /* closer areas, used when someone writes the exact spot */
+  quad: { on: rx('rectus femoris|vastus|sartorius'), view: [0.7, 1.12, 24, 0.04, 0] },
+  neck: { on: rx('sternocleidomastoid|scalenus|levator scapulae|splenius|semispinalis c|multifidus cervicis|descending part of .*trapezius|cervical vertebra|^atlas|^axis'), view: [1.47, 0.86, 150, 0.08, 0] },
+  upperback: { on: rx('trapezius|rhomboid|iliocostalis thoracis|longissimus thoracis|semispinalis thoracis'), view: [1.3, 1.06, 190, 0.08, 0] },
+  hip: { on: rx('gluteus|piriformis|tensor fasciae|iliotibial|psoas|iliacus|pectineus|adductor (longus|brevis|magnus)|gracilis'), view: [0.88, 1.12, 142, 0.05, 0] },
+  knee: { on: rx('patella|popliteus|^(left |right )?(femur|tibia)$'), lift: rx('vastus|rectus femoris|sartorius|gracilis|iliotibial'), view: [0.47, 0.82, 26, 0.05, 0] },
+  lower: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus'), view: [0.3, 1.0, 222, 0.06, 0] },
+  foot: { on: rx('of (left |right )?foot|hallucis|calcaneal tendon|calcaneus|talus|navicular|cuboid|cuneiform|metatarsal|toe|flexor digitorum brevis'), view: [0.1, 0.72, 40, 0.28, 0] }
 };
-const HOME = [0.83, 3.42, 18, 0.05, 0];
+const HOME = [0.83, 3.75, 14, 0.05, 0];
 
 /* Fibre direction for the broad, flat muscles, where the longest axis is not the fibre axis (left side). */
 const FIBRES = [
@@ -76,16 +84,16 @@ export function mountAnatomy({ stage, onPick, onName, onReady, onFail, onProgres
   controls.minPolarAngle = Math.PI * 0.28; controls.maxPolarAngle = Math.PI * 0.66; controls.rotateSpeed = 0.75;
   canvas.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
 
-  const uni = { uFocus: { value: 0 } };
+  const uni = { uFocus: { value: 0 }, uPulse: { value: 0 }, uAmp: { value: 1 } };
   const mats = {};
   const makeMat = (kind, on, lift = 0) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'bone' ? 0.62 : 0.46, metalness: 0, side: THREE.DoubleSide, polygonOffset: !!lift, polygonOffsetFactor: 0, polygonOffsetUnits: -lift });
     m.onBeforeCompile = s => {
-      s.uniforms.uFocus = uni.uFocus;
+      Object.assign(s.uniforms, uni);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFib;\nvarying vec3 vFib;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFib = aFib;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uFocus; varying vec3 vFib;
+uniform float uFocus, uPulse, uAmp; varying vec3 vFib;
 float hh(vec2 p){ p = fract(p*vec2(123.34, 345.45)); p += dot(p, p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
 float vn3(vec3 p){ float z=floor(p.z), f=fract(p.z); f=f*f*(3.-2.*f); return mix(vn(p.xy+z*17.17), vn(p.xy+(z+1.)*17.17), f); }
@@ -97,8 +105,12 @@ float rel = relief(vFib)${kind === 'bone' ? '' : '*(1.-smoothstep(.45,.85,abs(nf
 float pale = smoothstep(.12,.42, diffuseColor.g);
 diffuseColor.rgb *= 1. + rel*${kind === 'bone' ? '.16' : 'mix(.62,.2,pale)'};
 ${kind === 'bone' ? 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.18))*vec3(.9,.87,.8);' : 'diffuseColor.rgb = mix(diffuseColor.rgb*vec3(1.12,.74,.72), diffuseColor.rgb, pale);'}
-${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb*vec3(1.5,1.12,1.05)+vec3(.03,0.,0.),1.), uFocus);'
-     : 'float g = dot(diffuseColor.rgb, vec3(.35,.5,.15)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(g*1.05+.035), uFocus*.94);'}`)
+float g = dot(diffuseColor.rgb, vec3(.35,.5,.15));
+vec3 plaster = clamp(vec3(.80,.785,.765) + (g-.34)*vec3(.62,.6,.58), 0., 1.);
+diffuseColor.rgb = mix(diffuseColor.rgb, plaster, mix(${kind === 'bone' ? '.2' : '.34'}, .97, uFocus));
+${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.0,.003)*(.55+g*1.1), uFocus*uAmp*(.66+.34*uPulse));' : ''}`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float hgt = rel*${kind === 'bone' ? '.0007' : 'mix(.0016,.0006,pale)'};
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -116,8 +128,8 @@ ${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb*vec3(1.5,1
   const ghost = new THREE.MeshBasicMaterial({ color: 0x9a2a22, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.FrontSide });
 
   const parts = []; const pickables = [];
-  let layer = 'muscles', region = null, alive = false, dirty = true, visible = false;
-  let idle = !reduceMotion, tween = null, focusTo = 0, w = 1, h = 1, zoom = 1, free = 1;
+  let layer = 'muscles', region = null, hint = null, alive = false, dirty = true, visible = false;
+  let idle = !reduceMotion, tween = null, focusTo = 0, since = 0, sway = 1, w = 1, h = 1, zoom = 1, free = 1;
   const tmp = new THREE.Vector3(), tgt = new THREE.Vector3();
 
   const camFrom = v => {
@@ -133,17 +145,17 @@ ${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb*vec3(1.5,1
   };
 
   const paint = () => {
-    const v = region ? VIEWS[region] : null; const xray = v && v.xray;
+    const v = VIEWS[region || hint] || null; const xray = v && v.xray;
     for (const q of parts) {
-      const on = !!(v && v.on && v.on.test(q.name)); const bone = q.layer === 'skeleton';
+      const bone = q.layer === 'skeleton'; const on = !!(v && (v.whole ? !bone : v.on && v.on.test(q.name)));
       let show = true, mat = bone ? (on ? mats.boneOn : mats.bone) : (on ? mats.muscleOn : mats.muscle);
-      if (/rectus abdominis/i.test(q.name)) mat = rectus; else if (q.name === 'Linea alba') mat = alba;
+      if (/rectus abdominis/i.test(q.name)) { if (!on) mat = rectus; } else if (q.name === 'Linea alba') mat = alba;
       if (layer === 'skeleton' || xray) { if (!bone) { mat = ghost; show = q.layer === 'superficial muscles'; } }
       else if (layer === 'deep') { if (q.layer === 'superficial muscles' && !on) show = false; }
       if (v && v.lift && v.lift.test(q.name)) show = false;
       q.mesh.visible = show; q.mesh.material = mat; q.pick = show && mat !== ghost;
     }
-    focusTo = v && v.on ? 1 : 0; dirty = true;
+    focusTo = v ? (region ? 1 : 0.75) : 0; uni.uAmp.value = v && v.whole ? 0.6 : 1; dirty = true;
   };
 
   const pins = new Map();
@@ -170,7 +182,12 @@ ${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb*vec3(1.5,1
       if (k >= 1) tween = null; dirty = true;
     }
     if (Math.abs(uni.uFocus.value - focusTo) > 0.004) { uni.uFocus.value += (focusTo - uni.uFocus.value) * (reduceMotion ? 1 : 0.1); dirty = true; } else if (uni.uFocus.value !== focusTo) { uni.uFocus.value = focusTo; dirty = true; }
-    controls.autoRotate = idle && !tween && !region; controls.autoRotateSpeed = 0.9;
+    // the chosen area pulses red about once every second and a half; a steady red if the visitor prefers less motion
+    if (region && !reduceMotion) { uni.uPulse.value = 0.5 - 0.5 * Math.cos((now - since) / 1500 * Math.PI * 2); ghost.opacity = 0.045 + 0.09 * uni.uPulse.value; dirty = true; }
+    else if (uni.uPulse.value !== (region ? 0.7 : 0.25)) { uni.uPulse.value = region ? 0.7 : 0.25; ghost.opacity = 0.05; dirty = true; }
+    // at rest the body only sways, so it never pulls attention from the choices
+    const az = controls.getAzimuthalAngle(); if (az > 0.5) sway = 1; else if (az < -0.32) sway = -1;
+    controls.autoRotate = idle && !tween && !region && !hint; controls.autoRotateSpeed = 0.45 * sway;
     if (controls.update() || controls.autoRotate) dirty = true;
     if (!dirty) return;
     dirty = false; rig.position.copy(controls.target); rig.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), 0));
@@ -246,10 +263,12 @@ ${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb*vec3(1.5,1
   }, e => onProgress && onProgress(e.loaded / (e.total || 6004016)), onFail);
 
   return {
-    setPins, select(id) { region = id && VIEWS[id] ? id : null; idle = false; zoom = 1; paint(); flyTo(region ? VIEWS[region].view : HOME); wake(); },
+    setPins, select(id) { region = id && VIEWS[id] ? id : null; hint = null; since = performance.now(); idle = false; zoom = 1; paint(); flyTo(region ? VIEWS[region].view : HOME); wake(); },
+    // hovering a choice tints that area and turns the body to face it, without zooming
+    hint(id) { if (region || hint === (id || null)) return; hint = id && VIEWS[id] ? id : null; paint(); if (hint) { const v = HOME.slice(); v[2] = VIEWS[hint].view[2]; flyTo(v, 900); } else { idle = true; flyTo(HOME, 900); } wake(); },
     setLayer(l) { layer = l; paint(); wake(); },
     turn(dir) { idle = false; const v = (region ? VIEWS[region].view : HOME).slice(); v[2] = dir === 'back' ? 180 : 0; v[4] = region === 'arm' ? v[4] : 0; flyTo(v); wake(); },
-    reset() { region = null; zoom = 1; paint(); flyTo(HOME); wake(); },
-    debug: { parts, camera, controls, renderer, wake, scene }
+    reset() { region = null; hint = null; idle = !reduceMotion; zoom = 1; paint(); flyTo(HOME); wake(); },
+    debug: { parts, camera, controls, renderer, wake, scene, uni }
   };
 }

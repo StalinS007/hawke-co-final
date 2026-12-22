@@ -19,17 +19,19 @@
   var AREAS = [
     { id: 'postop', name: 'Post-surgical rehab', first: 1, w: 'surgery|surgical|post op|postop|operation|operated|reconstruction|knee replacement|hip replacement|arthroscopy|keyhole' },
     { id: 'head', name: 'Headache and migraine', w: 'headache|migraine|head pain|sore head|head hurts|head is pounding|head is killing|aura|tension head|head ache|behind my eye|temple' },
-    { id: 'head', as: 'Neck', name: 'Neck', w: 'neck|whiplash|jaw|tmj' },
+    { id: 'head', as: 'Neck', view: 'neck', name: 'Neck', w: 'neck|whiplash|jaw|tmj' },
     { id: 'shoulder', name: 'Shoulder', w: 'shoulder|rotator|rotator cuff|cuff|collarbone|frozen shoulder|deltoid|labrum|ac joint' },
     { id: 'arm', name: 'Wrist and upper limb', w: 'wrist|hand|carpal|carpal tunnel|finger|thumb|elbow|tennis elbow|golfers elbow|forearm|arm|bicep|tricep|grip|knuckle|rsi' },
-    { id: 'back', as: 'Upper back', name: 'Upper back', w: 'upper back|mid back|middle back|between my shoulder blade|shoulder blade|rib|thoracic|trap' },
+    { id: 'back', as: 'Upper back', view: 'upperback', name: 'Upper back', w: 'upper back|mid back|middle back|between my shoulder blade|shoulder blade|rib|thoracic|trap' },
     { id: 'back', name: 'Lower back', w: 'back|lower back|low back|lumbar|spine|sciatica|sciatic|slipped disc|bulging disc|herniated disc|disc|disk|tailbone|sacrum|si joint|sacroiliac|waist' },
-    { id: 'thigh', name: 'Hamstring and thigh', w: 'hamstring|hammy|hammies|thigh|quad|quadricep|back of my leg|corked|corky' },
-    { id: 'thigh', as: 'Hip and groin', name: 'Hip and groin', w: 'hip|groin|glute|gluteal|butt|bum|buttock|piriformis|adductor|hip flexor|itb|it band' },
-    { id: 'leg', name: 'Overload injuries', w: 'shin splint|stress fracture|stress reaction|achilles|tendonitis|tendinitis|tendinopathy|runners knee|plantar fasciitis|plantar|overload|overuse|jumpers knee' },
-    { id: 'leg', as: 'Knee', name: 'Knee', w: 'knee|kneecap|acl|mcl|pcl|meniscus|patella' },
-    { id: 'leg', as: 'Ankle and foot', name: 'Ankle and foot', w: 'ankle|foot|feet|heel|toe|arch|sole' },
-    { id: 'leg', as: 'Lower leg', name: 'Lower leg', w: 'calf|calves|shin|lower leg|leg' }
+    { id: 'thigh', name: 'Hamstring and thigh', w: 'hamstring|hammy|hammies|thigh|back of my leg|corked|corky' },
+    { id: 'thigh', view: 'quad', name: 'Thigh', w: 'quad|quadricep|front of my thigh' },
+    { id: 'thigh', as: 'Hip and groin', view: 'hip', name: 'Hip and groin', w: 'hip|groin|glute|gluteal|butt|bum|buttock|piriformis|adductor|hip flexor|itb|it band' },
+    { id: 'leg', name: 'Overload injuries', w: 'shin splint|stress fracture|stress reaction|achilles|tendonitis|tendinitis|tendinopathy|runners knee|overload|overuse|jumpers knee' },
+    { id: 'leg', view: 'foot', name: 'Overload injuries', w: 'plantar fasciitis|plantar' },
+    { id: 'leg', as: 'Knee', view: 'knee', name: 'Knee', w: 'knee|kneecap|acl|mcl|pcl|meniscus|patella' },
+    { id: 'leg', as: 'Ankle and foot', view: 'foot', name: 'Ankle and foot', w: 'ankle|foot|feet|heel|toe|arch|sole' },
+    { id: 'leg', as: 'Lower leg', view: 'lower', name: 'Lower leg', w: 'calf|calves|shin|lower leg|leg' }
   ];
   // Only used when no part of the body is mentioned.
   var CONTEXT = [
@@ -79,6 +81,6 @@
     // "leg" on its own adds nothing once a more exact part is named
     if (hits.length > 1) hits = hits.filter(function (a) { return !(a.as === 'Lower leg' && !/ (calf|calves|shin) /.test(s)); });
     if (!hits.length) hits = find(CONTEXT).slice(0, 1);
-    return { hits: hits.map(function (a) { return { id: a.id, as: a.as || '', name: a.name }; }) };
+    return { hits: hits.map(function (a) { return { id: a.id, as: a.as || '', view: a.view || a.id, name: a.name }; }) };
   };
 })(typeof window === 'undefined' ? globalThis : window);

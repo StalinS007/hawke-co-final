@@ -62,41 +62,51 @@
   const colour = r => (r.who ? TEAM[r.who].c : '#000');
   REGIONS.forEach(r => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.region = r.id; b.textContent = r.label; b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--rc', colour(r)); list.append(b);
-    if (r.who) { const d = document.createElement('div'); d.className = 'pin'; d.dataset.pin = r.id; d.style.setProperty('--rc', colour(r)); d.hidden = true; d.innerHTML = `<button type="button" data-region="${r.id}" aria-label="${r.label}" title="${r.label}"></button>`; pins.append(d); }
   });
-  let wrote = '', loose = '';
+  let wrote = '', loose = '', close = '';
   const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const drawPanel = r => {
     const you = wrote ? `<p class="card__you">${esc(wrote)}</p>` : '';
-    if (r && loose) { panel.innerHTML = `<div class="card"><div class="card__in">${you}<h3>${loose}</h3><p style="margin-top:8px">Each client undergoes a personalised assessment, leading to a custom treatment plan.</p><a class="btn btn--red" href="${NOOKAL}" target="_blank" rel="noopener">Book now</a><button class="card__alt" data-find>Find the right clinician for you</button></div></div>`; return; }
-    if (!r) { panel.innerHTML = `<div class="card"><div class="card__in"><h3>Not sure where to start?</h3><p style="margin-top:8px">Two quick questions, then we’ll suggest who to see.</p><button class="btn btn--red" data-find>Find the right clinician for you</button></div></div>`; return; }
-    const p = TEAM[r.who];
-    panel.innerHTML = `<div class="card" style="--cc:${p ? p.c : '#000'};--ct:${p ? p.t : '#fff'}">
-      ${p ? `<div class="card__who"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"><div><b>${p.name}</b><span>${r.why}</span></div></div>` : ''}
-      <div class="card__in">${you}<h3>${r.label}</h3><ul>${r.list.map(x => `<li>${x}</li>`).join('')}</ul>${r.text ? `<p>${r.text}</p>` : ''}
-      <a class="btn btn--red" href="${link(r.who)}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>
-      ${p ? '' : '<button class="card__alt" data-find>Find the right clinician for you</button>'}</div></div>`;
+    const find = '<button class="btn btn--line" data-find>Find the right clinician for you</button>';
+    if (!r) { panel.innerHTML = `<div class="card card--idle"><div class="card__in"><h3>Not sure where to start?</h3><p>Two quick questions, then we’ll suggest who to see.</p></div><div class="card__do">${find}</div></div>`; return; }
+    const p = loose ? null : TEAM[r.who];
+    panel.innerHTML = `<div class="card" style="--cc:${p ? p.c : '#000'}">${p ? `<div class="card__pic"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"></div>` : ''}
+      <div class="card__in">${you}<h3>${loose || r.label}</h3>${loose ? '<p>Each client undergoes a personalised assessment, leading to a custom treatment plan.</p>' : `<p class="card__list">${r.list.join(', ')}</p><p>${p ? `<b>${p.name}.</b> ${r.why}` : r.text}</p>`}</div>
+      <div class="card__do"><a class="btn btn--red" href="${p ? p.url : NOOKAL}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>${p ? '' : find}</div></div>`;
   };
-  const pick = (id, { from3d = false, text = '', as = '' } = {}) => {
-    wrote = text; loose = as;
+  const pick = (id, { from3d = false, text = '', as = '', view = '' } = {}) => {
+    wrote = text; loose = as; close = view || id;
     region = REGIONS.find(r => r.id === id) || null;
-    $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id)));
+    $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id && !loose)));
     anat.classList.toggle('has-region', !!region); drawPanel(region);
-    if (viewer) { region ? viewer.select(id) : viewer.reset(); }
-    if (region && !from3d) { const b = $(`[data-region="${id}"]`, list); if (b && list.scrollWidth > list.clientWidth) list.scrollTo({ left: b.offsetLeft - 24, behavior: calm ? 'auto' : 'smooth' }); }
+    if (viewer) { region ? viewer.select(close) : viewer.reset(); }
   };
   anat.addEventListener('click', e => {
-    const r = e.target.closest('[data-region]'); if (r) return pick(r.dataset.region);
+    const r = e.target.closest('[data-region]');
+    if (r) { pick(r.dataset.region); if (innerWidth <= 1040) toBody(); return; }
     const l = e.target.closest('[data-layer]'); if (l) { $$('[data-layer]').forEach(b => b.setAttribute('aria-pressed', String(b === l))); viewer && viewer.setLayer(l.dataset.layer); return; }
     const t = e.target.closest('[data-turn]'); if (t) { t.dataset.turn === 'reset' ? pick(null) : viewer && viewer.turn(t.dataset.turn); }
   });
+  function toBody() {
+    const spot = () => (innerWidth > 1040 ? anat : stage).getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - (innerWidth > 1040 ? 0 : 8);
+    let moved = false; const mine = () => { moved = true; };
+    ['wheel', 'touchmove'].forEach(ev => addEventListener(ev, mine, { once: true, passive: true }));
+    scrollTo({ top: spot(), behavior: calm ? 'instant' : 'smooth' });
+    // a busy phone can drop the smooth scroll, so make sure we arrive
+    setTimeout(() => { if (!moved && Math.abs(scrollY - spot()) > 30) scrollTo({ top: spot(), behavior: 'instant' }); }, 1600);
+  }
   drawPanel(null);
+  if (matchMedia('(hover: hover)').matches) {
+    let t = 0; const lean = id => { clearTimeout(t); t = setTimeout(() => viewer && viewer.hint(id), id ? 110 : 350); };
+    list.addEventListener('pointerover', e => { const b = e.target.closest('[data-region]'); if (b) lean(b.dataset.region); });
+    list.addEventListener('pointerleave', () => lean(null));
+  }
   const load = async () => {
     try {
-      const { mountAnatomy } = await import('./anatomy.js?v=4');
+      const { mountAnatomy } = await import('./anatomy.js?v=7');
       viewer = mountAnatomy({
-        stage, reduceMotion: calm, getInset: () => (innerWidth > 1040 ? Math.max(0, stage.getBoundingClientRect().right - panel.getBoundingClientRect().left) : 0),
-        onReady() { anat.classList.add('is-live'); $$('.pin').forEach(p => { p.hidden = false; }); viewer.setPins($$('.pin')); if (region) viewer.select(region.id); },
+        stage, reduceMotion: calm,
+        onReady() { anat.classList.add('is-live'); if (region) viewer.select(close); },
         onProgress(k) { $('#load').textContent = `Loading 3D anatomy ${Math.min(99, Math.round(k * 100))}%`; },
         onFail() { $('#load').remove(); $('.anat__tools').remove(); $('.anat__sub').textContent = 'Choose an area to see who can help.'; },
         onName(n) { if (n !== shown) { shown = n; nameEl.textContent = n || ''; } },
@@ -108,30 +118,26 @@
 
   /* "What's wrong?" box: reads the words on this device only and sends nothing anywhere */
   const ask = $('#ask'), box = $('#askText'), say = $('#askSay');
-  const show3d = (id, as, text) => {
+  const show3d = (id, as, text, view) => {
     const r = REGIONS.find(x => x.id === id); if (r && r.who && !as) bring(r.who);
-    pick(id, { text, as }); say.hidden = true;
-    const spot = () => (innerWidth > 1040 ? anat : stage).getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - (innerWidth > 1040 ? 0 : 8);
-    let moved = false; const mine = () => { moved = true; };
-    ['wheel', 'touchmove'].forEach(ev => addEventListener(ev, mine, { once: true, passive: true }));
-    scrollTo({ top: spot(), behavior: calm ? 'instant' : 'smooth' });
-    // a busy phone can drop the smooth scroll, so make sure we arrive
-    setTimeout(() => { if (!moved && Math.abs(scrollY - spot()) > 30) scrollTo({ top: spot(), behavior: 'instant' }); }, 1600);
+    pick(id, { text, as, view }); say.hidden = true;
+    toBody();
   };
   const reply = (html, stop) => { say.className = 'ask__say' + (stop ? ' ask__say--stop' : ''); say.innerHTML = html; say.hidden = false; };
-  const choices = list => `<div class="ask__pick">${list.map(h => `<button type="button" data-go="${h.id}" data-as="${h.as || ''}">${h.name}</button>`).join('')}</div>`;
+  const choices = list => `<div class="ask__pick">${list.map(h => `<button type="button" data-go="${h.id}" data-as="${h.as || ''}" data-view="${h.view || ''}">${h.name}</button>`).join('')}</div>`;
   const grow = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 4 + 'px'; };
-  box.oninput = grow;
+  box.oninput = () => { grow(); say.hidden = true; };
   box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); } };
   let timer = 0;
+  $('#askChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; clearTimeout(timer); const h = window.readProblem(b.textContent).hits[0]; show3d(h.id, h.as, '', h.view); };
   ask.onsubmit = e => {
     e.preventDefault(); clearTimeout(timer); const text = box.value.trim(); if (!text) { box.focus(); return; }
     const m = window.readProblem(text);
     if (m.urgent) return reply(m.urgent === 'mind' ? 'Please talk to someone now. Call Lifeline on <a href="tel:131114">13 11 14</a>, or <a href="tel:000">000</a> if you’re in danger.' : 'That can need a doctor straight away. If it’s happening now, call <a href="tel:000">000</a>. For health advice any time, call healthdirect on <a href="tel:1800022222">1800 022 222</a>.', true);
-    if (m.hits.length === 1) { const h = m.hits[0]; box.blur(); reply(`${h.name}. Taking you there now.`); timer = setTimeout(() => show3d(h.id, h.as, text), calm ? 0 : 750); return; }
+    if (m.hits.length === 1) { const h = m.hits[0]; box.blur(); reply(`${h.name}. Taking you there now.`); timer = setTimeout(() => show3d(h.id, h.as, text, h.view), calm ? 0 : 750); return; }
     reply((m.hits.length ? 'Which one is bothering you most?' : 'Where do you feel it most?') + choices(m.hits.length ? m.hits.slice(0, 4) : REGIONS.slice(0, 6).map(r => ({ id: r.id, name: r.label }))));
   };
-  say.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show3d(b.dataset.go, b.dataset.as, box.value.trim()); };
+  say.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show3d(b.dataset.go, b.dataset.as, box.value.trim(), b.dataset.view); };
 
   /* puzzle */
   const puzzle = $('#puzzle');
