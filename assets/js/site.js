@@ -108,7 +108,7 @@
     region = REGIONS.find(r => r.id === id) || null;
     if (region) track('body_area', { area: loose || region.label, how });
     $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id && !loose)));
-    anat.classList.toggle('has-region', !!region); drawPanel(region); $$('[data-turn]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    anat.classList.toggle('has-region', !!region); anat.classList.toggle('is-close', !!region && !['leg', 'postop', 'persistent'].includes(close)); drawPanel(region); $$('[data-turn]').forEach(b => b.setAttribute('aria-pressed', 'false'));
     if (viewer) { region ? viewer.select(close) : viewer.reset(); }
   };
   anat.addEventListener('click', e => {
@@ -148,7 +148,7 @@
   }
   const load = async () => {
     try {
-      const { mountAnatomy } = await import('./anatomy.js?v=10');
+      const { mountAnatomy } = await import('./anatomy.js?v=11');
       viewer = mountAnatomy({
         stage, reduceMotion: calm,
         onReady() { anat.classList.add('is-live'); if (region) viewer.select(close); },
