@@ -126,6 +126,21 @@
     setTimeout(() => { if (!moved && Math.abs(scrollY - spot()) > 30) scrollTo({ top: spot(), behavior: 'instant' }); }, 1600);
   }
   drawPanel(null);
+
+  /* the phone bar steps aside while the same two buttons are on screen, and comes back once they are gone */
+  const dock = $('#dock'), onScreen = new Set();
+  const setDock = () => dock.classList.toggle('is-away', onScreen.size > 0);
+  const pairs = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); }); setDock(); }, { rootMargin: '-66px 0px 0px' });
+  $$('.fork').forEach(f => pairs.observe(f));
+  let cardPair = null;
+  new MutationObserver(() => {
+    if (cardPair) { pairs.unobserve(cardPair); onScreen.delete(cardPair); }
+    const d = $('.card__do', panel); cardPair = d && $('a', d) ? d : null;
+    if (cardPair) pairs.observe(cardPair); else setDock();
+  }).observe(panel, { childList: true });
+  // on phones the body gives up just enough height for the whole card, booking button included, to fit under it
+  new ResizeObserver(() => anat.style.setProperty('--cardh', panel.offsetHeight + 'px')).observe(panel);
+
   if (matchMedia('(hover: hover)').matches) {
     let t = 0; const lean = id => { clearTimeout(t); t = setTimeout(() => viewer && viewer.hint(id), id ? 110 : 350); };
     list.addEventListener('pointerover', e => { const b = e.target.closest('[data-region]'); if (b) lean(b.dataset.region); });
@@ -140,7 +155,11 @@
         onProgress(k) { $('#load').textContent = `Loading 3D anatomy ${Math.min(99, Math.round(k * 100))}%`; },
         onFail() { $('#load').remove(); $('.anat__tools').remove(); $('.anat__sub').textContent = 'Choose an area to see who can help.'; },
         onName(n) { if (n !== shown) { shown = n; nameEl.textContent = n || ''; } },
-        onPick(id) { if (id === 'lower') { if (close !== 'lower') pick('leg', { as: 'Lower leg', view: 'lower', how: '3d body' }); } else if (id && (!region || region.id !== id)) pick(id, { how: '3d body' }); }
+        onPick(id) {
+          const was = close;
+          if (id === 'lower') { if (close !== 'lower') pick('leg', { as: 'Lower leg', view: 'lower', how: '3d body' }); } else if (id && (!region || region.id !== id)) pick(id, { how: '3d body' });
+          if (close !== was && innerWidth <= 1040 && panel.getBoundingClientRect().bottom > innerHeight) toBody();
+        }
       });
     } catch (e) { $('#load')?.remove(); }
   };

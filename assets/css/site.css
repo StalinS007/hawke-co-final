@@ -153,7 +153,7 @@ h1{font-size:clamp(2.6rem,min(5.1vw,9.2svh),4.55rem);line-height:.96}
  .bio>img,.bio:nth-of-type(even)>img{order:0;max-height:440px}.bio>div,.bio:nth-of-type(even)>div{padding:24px 0 0}.bio dl div{grid-template-columns:1fr;gap:2px}
  .frus article{display:block}.first__pic{position:static}.first li{grid-template-columns:52px 1fr}.first li::before{font-size:2.7rem}.say__pic{min-height:0;aspect-ratio:4/3}.say li{grid-template-columns:118px 1fr}.say li b{font-size:1.9rem}.qa__a{padding-right:0}
  .nav .btn--sm{display:none}.burger{margin-left:auto}
- .dock{position:fixed;inset:auto 0 0;z-index:45;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--k);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.dock .btn{padding:12px 8px}
+ .dock{position:fixed;inset:auto 0 0;z-index:45;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--k);padding:10px 12px calc(10px + env(safe-area-inset-bottom));transition:transform .28s ease,visibility 0s}.dock .btn{padding:12px 8px}.dock.is-away{transform:translateY(100%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s}
  .seg{width:100%}.seg button{flex:1;padding:10px 6px}.regions{gap:8px}.regions button{font-size:1rem;padding:8px 10px;gap:10px;min-height:56px;border-radius:14px}.regions button::before{width:8px}.card{grid-template-columns:auto minmax(0,1fr)}.card__pic{width:104px}.card__do{grid-column:1/-1;padding:14px 16px 16px}.card__in{padding:14px 16px}.card__do .btn{width:100%}.card--idle{grid-template-columns:1fr}.card--idle .card__in,.card--idle .card__do{padding-inline:0}.opts{grid-template-columns:1fr 1fr}.opts button{padding:13px 12px}.match__top{grid-template-columns:118px 1fr}.match__top div{padding:18px 14px 18px 10px}.match__rest{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -191,3 +191,31 @@ h1{font-size:clamp(2.6rem,min(5.1vw,9.2svh),4.55rem);line-height:.96}
 @media (min-width:861px) and (max-width:1040px){.crew__count{display:none}.helped{display:block;margin:2px 0 0}}
 @media (min-width:1041px) and (max-width:1439px){.anat__tools{flex-wrap:nowrap;gap:8px}.seg button{padding-inline:10px;font-size:.84rem;white-space:nowrap}}
 @media (min-width:1041px) and (max-width:1239px){.anat__tools{gap:6px}.seg button{padding-inline:6px;font-size:.8rem}}
+
+/* Buttons: one shape and three sizes everywhere (56 main, 48 normal, 44 small), lined up with the text around them */
+.btn{border-radius:10px}.btn--lg{min-height:56px;padding:14px 28px}
+.opts button,.match__rest a{border-radius:12px}.match__top{border-radius:12px;overflow:hidden}
+.opts button:last-child:nth-child(odd){grid-column:1/-1}
+.say li a,.find__skip a{padding-block:11px}.visit dd a{display:inline-block;padding-block:11px;margin-block:-11px}
+.revs__top button{position:relative}.revs__top button::after{content:"";position:absolute;inset:-7px -4px}
+@media (max-width:1040px){.burger{margin-right:-10px}.anat__tools{align-self:stretch}.anat.has-region .anat__stage{height:clamp(190px,calc(100svh - var(--navh) - var(--cardh,300px) - 38px),460px)}}
+@media (max-width:860px){
+ body{padding-bottom:0}.foot__in{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+ .btn--lg{min-height:54px;padding:13px 16px;font-size:1.05rem}
+ .fork{gap:10px}.fork .btn{width:auto;flex:1 1 250px}
+ .dock{padding-inline:var(--pad)}.dock .btn{white-space:nowrap}
+ .seg button{min-height:44px;padding-inline:4px}
+ .revs__top button{width:42px;height:42px}
+ .hero__pause{min-height:40px;padding:8px 16px;background:none;border:1px solid rgba(255,255,255,.5)}
+ .foot nav{gap:0 26px}.foot nav a{padding-block:10px}
+}
+@media (max-width:560px){
+ .fork .btn{flex-basis:100%}.bio .btn,.first .btn,.match .btn{width:100%}
+ .ask__chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ask__chips button{padding:8px 4px}
+ .helped{margin-left:0}
+ .card__pic{width:92px}.card__in{padding:12px 14px}.card h3{font-size:1.22rem}.card p{font-size:.93rem;line-height:1.38}.card:not(.card--idle) .card__do{padding:12px 14px 14px}.card--bare .card__do{padding-top:0!important}
+ .opts button{min-height:62px}.match__top .btn{padding-inline:6px;font-size:1rem;white-space:nowrap}
+}
+@media (min-width:561px) and (max-width:1040px){.anat__tools{flex-wrap:nowrap}.seg{flex:1;width:auto}.seg button{flex:1;min-height:44px}}
+@media (max-width:560px){.visit dl div{grid-template-columns:72px minmax(0,1fr);gap:14px}.visit dd{overflow-wrap:anywhere}}
+@media (max-width:350px){.visit dd{font-size:.9rem}.card:not(.card--idle) .card__list{display:none}.phys[data-slot="0"] .btn{font-size:.72rem}.dock .btn,.card .btn,.btn--lg{font-size:.95rem;padding-inline:8px}.ask__chips button{font-size:.88rem}.match__top .btn{white-space:normal}}
