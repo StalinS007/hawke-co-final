@@ -37,10 +37,30 @@
   ['top', ...links.map(a => a.hash.slice(1))].forEach(id => { const t = document.getElementById(id); if (t) spy.observe(t); });
   $('#year').textContent = new Date().getFullYear();
 
+  /* the three physios take turns in the big spot, lean with the pointer, and come forward when tapped */
+  const crew = $('#crew'), cards = $$('.phys', crew), cp = $('#crewPause');
+  let lead = 0, still = calm, over = false, seen = true, holdTo = 0;
+  const seat = () => cards.forEach((c, i) => { c.dataset.slot = (i - lead + 3) % 3; });
+  const stillLabel = () => { crew.classList.toggle('is-still', still); cp.setAttribute('aria-pressed', String(still)); cp.setAttribute('aria-label', still ? 'Play the moving photos' : 'Pause the moving photos'); };
+  seat(); stillLabel();
+  cards.forEach((c, i) => { $('.phys__hit', c).onclick = () => { lead = i; holdTo = Date.now() + 12000; seat(); if (document.activeElement === $('.phys__hit', c) || document.activeElement === document.body) $('.phys__book', c).focus({ preventScroll: true }); }; });
+  cp.onclick = () => { still = !still; stillLabel(); };
+  crew.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true; }); crew.addEventListener('pointerleave', () => { over = false; });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(crew);
+  setInterval(() => { if (still || over || !seen || document.hidden || Date.now() < holdTo || crew.querySelector(':focus-visible')) return; lead = (lead + 1) % 3; seat(); }, 4000);
+  if (!calm && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    const depth = [0.022, -0.034, 0.05]; let raf = 0;
+    $('.hero').addEventListener('pointermove', e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      const dx = e.clientX - innerWidth / 2, dy = e.clientY - innerHeight / 2;
+      const lean = (el, k) => { el.style.setProperty('--px', (dx * k).toFixed(1) + 'px'); el.style.setProperty('--py', (dy * k).toFixed(1) + 'px'); };
+      cards.forEach(c => lean(c, depth[c.dataset.slot])); lean($('.crew__count'), -0.03);
+    }); });
+  }
+
   /* anatomy */
   const anat = $('#where'), stage = $('#stage'), panel = $('#panel'), list = $('#regions'), pins = $('#pins'), nameEl = $('#muscleName');
   let viewer = null, region = null, shown = '';
-  const colour = r => (r.who ? TEAM[r.who].c : '#fff');
+  const colour = r => (r.who ? TEAM[r.who].c : '#000');
   REGIONS.forEach(r => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.region = r.id; b.textContent = r.label; b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--rc', colour(r)); list.append(b);
     if (r.who) { const d = document.createElement('div'); d.className = 'pin'; d.dataset.pin = r.id; d.style.setProperty('--rc', colour(r)); d.hidden = true; d.innerHTML = `<button type="button" data-region="${r.id}" aria-label="${r.label}" title="${r.label}"></button>`; pins.append(d); }

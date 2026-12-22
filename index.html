@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/site.css?v=9">
+<link rel="stylesheet" href="assets/css/site.css?v=13">
 <script>document.documentElement.classList.add('js'); try { history.scrollRestoration = 'manual'; } catch (e) {}</script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.js"}}</script>
 </head>
@@ -56,25 +56,36 @@
       <p class="lede">Physiotherapy with a collaborative approach. Customised physiotherapy that fits your goals.</p>
       <div class="fork">
         <a class="btn btn--red btn--lg" data-nookal="any" target="_blank" rel="noopener">Book now</a>
-        <button class="btn btn--white btn--lg" data-find>Find the right clinician for you</button>
+        <button class="btn btn--line btn--lg" data-find>Find the right clinician for you</button>
       </div>
       <a class="proof" href="https://www.google.com/maps/search/?api=1&amp;query=Hawke+%26+Co+Physiotherapy+Cowandilla" target="_blank" rel="noopener">
-        <span class="stars" aria-hidden="true">★★★★★</span><span><b>5.0</b> from 59 Google reviews</span><span><b>6,000+</b> people helped</span>
+        <span class="stars" aria-hidden="true">★★★★★</span><span><b>5.0</b> from 59 Google reviews</span><span class="proof__n"><b>6,000+</b> people helped</span>
       </a>
     </div>
-    <div class="trio">
-      <article class="phys phys--red">
-        <a class="phys__pic" href="#michelle" aria-label="About Michelle Lieu"><img src="assets/img/michelle-cut.webp" alt="Michelle Lieu, physiotherapist" width="780" height="1000"></a>
-        <div class="phys__cap"><h2>Michelle Lieu</h2><p>Headache, migraine and upper limb</p><a class="phys__book" data-nookal="michelle" target="_blank" rel="noopener">Book with Michelle</a></div>
+    <div class="crew" id="crew" role="group" aria-label="Our physiotherapists">
+      <article class="phys phys--yellow" data-who="anthony">
+        <div class="phys__b">
+          <img src="assets/img/anthony-cut.webp" alt="Anthony Hawke, sports physiotherapist and founder" width="780" height="1000" fetchpriority="high">
+          <button class="phys__hit" type="button" aria-label="Bring Anthony to the front"></button>
+          <div class="phys__cap"><h2>Anthony Hawke</h2><p>Lower back, hamstring and thigh</p><a class="btn btn--red phys__book" data-nookal="anthony" target="_blank" rel="noopener">Book with Anthony</a></div>
+        </div>
       </article>
-      <article class="phys phys--yellow">
-        <a class="phys__pic" href="#anthony" aria-label="About Anthony Hawke"><img src="assets/img/anthony-cut.webp" alt="Anthony Hawke, sports physiotherapist and founder" width="780" height="1000" fetchpriority="high"></a>
-        <div class="phys__cap"><h2>Anthony Hawke</h2><p>Lower back, hamstring and thigh</p><a class="phys__book" data-nookal="anthony" target="_blank" rel="noopener">Book with Anthony</a></div>
+      <article class="phys phys--red" data-who="michelle">
+        <div class="phys__b">
+          <img src="assets/img/michelle-cut.webp" alt="Michelle Lieu, physiotherapist" width="780" height="1000">
+          <button class="phys__hit" type="button" aria-label="Bring Michelle to the front"></button>
+          <div class="phys__cap"><h2>Michelle Lieu</h2><p>Headache, migraine and upper limb</p><a class="btn btn--red phys__book" data-nookal="michelle" target="_blank" rel="noopener">Book with Michelle</a></div>
+        </div>
       </article>
-      <article class="phys phys--blue">
-        <a class="phys__pic" href="#james" aria-label="About James Murphy"><img src="assets/img/james-cut.webp" alt="James Murphy, physiotherapist" width="780" height="1000"></a>
-        <div class="phys__cap"><h2>James Murphy</h2><p>Endurance sports and overload</p><a class="phys__book" data-nookal="james" target="_blank" rel="noopener">Book with James</a></div>
+      <article class="phys phys--blue" data-who="james">
+        <div class="phys__b">
+          <img src="assets/img/james-cut.webp" alt="James Murphy, physiotherapist" width="780" height="1000">
+          <button class="phys__hit" type="button" aria-label="Bring James to the front"></button>
+          <div class="phys__cap"><h2>James Murphy</h2><p>Endurance sports and overload</p><a class="btn btn--red phys__book" data-nookal="james" target="_blank" rel="noopener">Book with James</a></div>
+        </div>
       </article>
+      <div class="crew__count"><span class="hang" aria-hidden="true"><i></i><i></i><i></i></span><p><b>6,000+</b> people helped</p></div>
+      <button class="crew__pause" id="crewPause" type="button" aria-label="Pause the moving photos"><i></i><i></i></button>
     </div>
   </div>
 </section>
@@ -243,7 +254,7 @@
       </dl>
       <div class="fork">
         <a class="btn btn--red btn--lg" data-nookal="any" target="_blank" rel="noopener">Book now</a>
-        <button class="btn btn--white btn--lg" data-find>Find the right clinician for you</button>
+        <button class="btn btn--line btn--lg" data-find>Find the right clinician for you</button>
       </div>
     </div>
     <iframe title="Map showing Hawke &amp; Co Physiotherapy" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Shop+3%2C+188+Sir+Donald+Bradman+Drive%2C+Cowandilla+SA+5033&amp;z=15&amp;output=embed"></iframe>
@@ -268,6 +279,6 @@
   <div class="find__body" id="findBody"></div>
   <p class="find__skip">Know who you want to see? <a data-nookal="any" target="_blank" rel="noopener">Book now</a> or call <a href="tel:0425070322">0425 070 322</a></p>
 </dialog>
-<script src="assets/js/site.js?v=6" defer></script>
+<script src="assets/js/site.js?v=11" defer></script>
 </body>
 </html>
