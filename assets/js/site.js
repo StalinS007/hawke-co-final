@@ -28,6 +28,8 @@
     { label: 'Strength training', who: 'anthony' }, { label: 'Endurance sports', who: 'james' }, { label: 'Not sure yet' }
   ];
 
+  const track = window.track || (() => {});
+
   /* menu */
   const burger = $('#burger'), drawer = $('#drawer');
   const menu = o => { drawer.hidden = !o; burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
@@ -56,6 +58,33 @@
     }); });
   }
 
+  /* Google reviews: swipe, drag or use the arrows; they also move on by themselves */
+  const revs = $('#revs'), row = $('#revRow'); let revOver = false, revHold = 0, revSeen = true, drag = null;
+  const step = () => row.children[1].offsetLeft - row.children[0].offsetLeft;
+  const slide = d => {
+    const max = row.scrollWidth - row.clientWidth, at = Math.round(row.scrollLeft / step());
+    const to = d > 0 && row.scrollLeft > max - 8 ? 0 : d < 0 && row.scrollLeft < 8 ? max : (at + d) * step();
+    row.scrollTo({ left: Math.max(0, Math.min(max, to)), behavior: calm ? 'instant' : 'smooth' });
+  };
+  revs.onclick = e => { const b = e.target.closest('[data-rev]'); if (b) { revHold = Date.now() + 10000; slide(+b.dataset.rev); swiped('arrow'); } };
+  row.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); revHold = Date.now() + 10000; slide(e.key === 'ArrowRight' ? 1 : -1); swiped('keyboard'); } };
+  const swiped = how => setTimeout(() => track('review_swipe', { how, showing: row.children[Math.min(row.children.length - 1, Math.round(row.scrollLeft / step()))].querySelector('b').textContent }), 700);
+  let touchAt = 0, wheelT = 0;
+  row.addEventListener('touchstart', () => { revHold = Date.now() + 12000; touchAt = row.scrollLeft; }, { passive: true });
+  row.addEventListener('touchend', () => { const was = touchAt; setTimeout(() => { if (Math.abs(row.scrollLeft - was) > 40) swiped('swipe'); }, 300); }, { passive: true });
+  row.addEventListener('wheel', e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; revHold = Date.now() + 10000; clearTimeout(wheelT); wheelT = setTimeout(() => swiped('swipe'), 250); }, { passive: true });
+  row.addEventListener('dragstart', e => e.preventDefault());
+  row.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: row.scrollLeft, moved: false }; });
+  addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 5) { drag.moved = true; row.classList.add('is-drag'); } if (drag.moved) row.scrollLeft = drag.left - dx; });
+  addEventListener('pointerup', e => {
+    if (!drag) return; const { moved, x, left } = drag, dx = e.clientX - x; drag = null; if (!moved) return;
+    revHold = Date.now() + 10000; row.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true }); setTimeout(() => row.classList.remove('is-drag'), 450);
+    const n = left / step() - dx / step(); row.scrollTo({ left: (dx < 0 ? Math.ceil(n - 0.15) : Math.floor(n + 0.15)) * step(), behavior: calm ? 'instant' : 'smooth' }); swiped('drag');
+  });
+  revs.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') revOver = true; }); revs.addEventListener('pointerleave', () => { revOver = false; });
+  new IntersectionObserver(([e]) => { revSeen = e.isIntersecting; }, { threshold: 0.4 }).observe(row);
+  setInterval(() => { if (!still && !revOver && !drag && revSeen && !document.hidden && Date.now() > revHold && !revs.contains(document.activeElement) && document.activeElement !== $('#askText')) slide(1); }, 5000);
+
   /* anatomy */
   const anat = $('#where'), stage = $('#stage'), panel = $('#panel'), list = $('#regions'), pins = $('#pins'), nameEl = $('#muscleName');
   let viewer = null, region = null, shown = '';
@@ -74,9 +103,10 @@
       <div class="card__in">${you}<h3>${loose || r.label}</h3>${loose ? '<p>Each client undergoes a personalised assessment, leading to a custom treatment plan.</p>' : `<p class="card__list">${r.list.join(', ')}</p><p>${p ? `<b>${p.name}.</b> ${r.why}` : r.text}</p>`}</div>
       <div class="card__do"><a class="btn btn--red" href="${p ? p.url : NOOKAL}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>${p ? '' : find}</div></div>`;
   };
-  const pick = (id, { from3d = false, text = '', as = '', view = '' } = {}) => {
+  const pick = (id, { how = 'list', text = '', as = '', view = '' } = {}) => {
     wrote = text; loose = as; close = view || id;
     region = REGIONS.find(r => r.id === id) || null;
+    if (region) track('body_area', { area: loose || region.label, how });
     $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id && !loose)));
     anat.classList.toggle('has-region', !!region); drawPanel(region); $$('[data-turn]').forEach(b => b.setAttribute('aria-pressed', 'false'));
     if (viewer) { region ? viewer.select(close) : viewer.reset(); }
@@ -110,17 +140,17 @@
         onProgress(k) { $('#load').textContent = `Loading 3D anatomy ${Math.min(99, Math.round(k * 100))}%`; },
         onFail() { $('#load').remove(); $('.anat__tools').remove(); $('.anat__sub').textContent = 'Choose an area to see who can help.'; },
         onName(n) { if (n !== shown) { shown = n; nameEl.textContent = n || ''; } },
-        onPick(id) { if (id && (!region || region.id !== id)) pick(id, { from3d: true }); }
+        onPick(id) { if (id && (!region || region.id !== id)) pick(id, { how: '3d body' }); }
       });
     } catch (e) { $('#load')?.remove(); }
   };
   new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load(); } }, { rootMargin: '900px' }).observe(anat);
 
-  /* "What's wrong?" box: reads the words on this device only and sends nothing anywhere */
+  /* "What's wrong?" box: matches the words on this device; track.js decides if anything is reported */
   const ask = $('#ask'), box = $('#askText'), say = $('#askSay');
-  const show3d = (id, as, text, view) => {
+  const show3d = (id, as, text, view, how) => {
     const r = REGIONS.find(x => x.id === id); if (r && r.who && !as) bring(r.who);
-    pick(id, { text, as, view }); say.hidden = true;
+    pick(id, { text, as, view, how }); say.hidden = true;
     toBody();
   };
   const reply = (html, stop) => { say.className = 'ask__say' + (stop ? ' ask__say--stop' : ''); say.innerHTML = html; say.hidden = false; };
@@ -129,15 +159,17 @@
   box.oninput = () => { grow(); say.hidden = true; };
   box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask.requestSubmit(); } };
   let timer = 0;
-  $('#askChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; clearTimeout(timer); const h = window.readProblem(b.textContent).hits[0]; show3d(h.id, h.as, '', h.view); };
+  $('#askChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; clearTimeout(timer); const h = window.readProblem(b.textContent).hits[0]; show3d(h.id, h.as, '', h.view, 'quick option'); };
   ask.onsubmit = e => {
     e.preventDefault(); clearTimeout(timer); const text = box.value.trim(); if (!text) { box.focus(); return; }
     const m = window.readProblem(text);
+    // someone in crisis or needing 000: count it, but never keep their words
+    track('pain_search', m.urgent ? { result: m.urgent === 'mind' ? 'lifeline shown' : '000 shown' } : { words: text, result: m.hits.length === 1 ? 'matched' : m.hits.length ? 'several' : 'no match', areas: m.hits.map(h => h.name).join(', ') });
     if (m.urgent) return reply(m.urgent === 'mind' ? 'Please talk to someone now. Call Lifeline on <a href="tel:131114">13 11 14</a>, or <a href="tel:000">000</a> if you’re in danger.' : 'That can need a doctor straight away. If it’s happening now, call <a href="tel:000">000</a>. For health advice any time, call healthdirect on <a href="tel:1800022222">1800 022 222</a>.', true);
-    if (m.hits.length === 1) { const h = m.hits[0]; box.blur(); reply(`${h.name}. Taking you there now.`); timer = setTimeout(() => show3d(h.id, h.as, text, h.view), calm ? 0 : 750); return; }
+    if (m.hits.length === 1) { const h = m.hits[0]; box.blur(); reply(`${h.name}. Taking you there now.`); timer = setTimeout(() => show3d(h.id, h.as, text, h.view, 'search'), calm ? 0 : 750); return; }
     reply((m.hits.length ? 'Which one is bothering you most?' : 'Where do you feel it most?') + choices(m.hits.length ? m.hits.slice(0, 4) : REGIONS.slice(0, 6).map(r => ({ id: r.id, name: r.label }))));
   };
-  say.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show3d(b.dataset.go, b.dataset.as, box.value.trim(), b.dataset.view); };
+  say.onclick = e => { const b = e.target.closest('[data-go]'); if (b) show3d(b.dataset.go, b.dataset.as, box.value.trim(), b.dataset.view, 'search choice'); };
 
   /* puzzle */
   const puzzle = $('#puzzle');
@@ -153,6 +185,7 @@
   const result = () => {
     const r = REGIONS.find(x => x.id === q.r), g = GOALS[q.g], id = (r && r.who) || g.who;
     const why = id && (r && r.who === id ? r.why : TEAM[id].base);
+    track('finder_result', { problem: r ? r.label : 'not sure', goal: g.label, physio: id ? TEAM[id].first : 'any' });
     const rest = Object.keys(TEAM).filter(k => k !== id).map(k => `<a href="${TEAM[k].url}" target="_blank" rel="noopener"><b>${TEAM[k].name}</b>${TEAM[k].base}</a>`).join('');
     show(id ? head('Our suggestion', `Start with ${TEAM[id].first}.`) + `<div class="match"><div class="match__top" style="--c:${TEAM[id].c};--t:${TEAM[id].t}"><img src="assets/img/${id}-cut.webp" alt="" width="780" height="1000"><div><h3>${TEAM[id].name}</h3><p>${why}</p><a class="btn btn--black" href="${TEAM[id].url}" target="_blank" rel="noopener">Book with ${TEAM[id].first}</a></div></div><div class="match__rest">${rest}</div></div><button class="find__back" data-back="2">Back</button>`
       : head('Our suggestion', 'Any of our physios can start you off.') + `<p style="margin:14px 0 18px">Each client undergoes a personalised assessment, leading to a custom treatment plan.</p><a class="btn btn--red btn--lg" href="${NOOKAL}" target="_blank" rel="noopener">See all physios and times</a><div class="match__rest" style="margin-top:20px">${rest}</div><button class="find__back" data-back="2">Back</button>`);
