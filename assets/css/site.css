@@ -33,7 +33,7 @@ p{text-wrap:pretty}
 .hero{background:var(--k);color:var(--w)}
 .hero__in{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,14fr);gap:clamp(28px,3vw,52px);align-items:end;min-height:min(calc(100svh - var(--navh) - 52px),820px);padding-top:clamp(20px,3vw,44px)}
 .hero__copy{align-self:center;padding-block:28px}
-h1{font-size:clamp(2.7rem,5.1vw,5.2rem);line-height:.96}
+h1{font-size:clamp(2.7rem,5.1vw,4.55rem);line-height:.96}
 .lede{font-size:clamp(1.08rem,1.35vw,1.28rem);line-height:1.5;margin:22px 0 30px;max-width:34ch;color:#f1f1f1}
 .proof{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:28px;text-decoration:none;font-size:1rem}.proof:hover span:nth-child(2){text-decoration:underline}.stars{color:var(--yel);letter-spacing:2px;font-size:1.15rem}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:end}
@@ -55,7 +55,7 @@ h1{font-size:clamp(2.7rem,5.1vw,5.2rem);line-height:.96}
 .anat__load{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);font-size:14px;font-weight:600;background:var(--k);padding:6px 12px}.is-live .anat__load{display:none}
 .anat__name{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:var(--w);color:var(--k);font-weight:700;padding:8px 16px;border-radius:4px;white-space:nowrap;pointer-events:none}.anat__name:empty{display:none}
 .anat__in{position:relative;display:grid;grid-template-columns:minmax(250px,330px) 1fr minmax(300px,370px);grid-template-rows:1fr auto;gap:20px;padding-block:clamp(28px,3.4vw,52px) 24px;pointer-events:none}.anat__in>*>*,.anat__right>*{pointer-events:auto}.anat__left h2,.anat__sub{pointer-events:none}
-.anat__left h2{font-size:clamp(2rem,3.3vw,3.1rem)}.anat__sub{margin:12px 0 16px;color:#e6e6e6}
+.anat__left h2{font-size:clamp(2rem,3.3vw,2.9rem)}.anat__sub{margin:12px 0 16px;color:#e6e6e6}
 .regions{display:grid}.regions button{display:flex;align-items:center;gap:12px;text-align:left;padding:9px 0;font-weight:600;font-size:1.06rem;border-bottom:1px solid #3a3a3a;transition:padding .18s}.regions button::before{content:"";width:9px;height:24px;background:#5a5a5a;flex:none;transition:width .18s,background-color .18s}
 .regions button:hover::before{background:var(--w)}.regions button[aria-pressed=true]::before{width:26px;background:var(--rc,#fff)}
 .anat__right{grid-column:3;align-self:center}

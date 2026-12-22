@@ -6,7 +6,7 @@
   const BOOK = 'https://book.nookal.com/bookings/book/9dE4287f-0Fb8-E4F8-E36F-e089E343b9D7';
   const NOOKAL = BOOK + '/location/YFBSS';
   const TEAM = {
-    anthony: { first: 'Anthony', name: 'Anthony Hawke', url: NOOKAL, c: '#f6bb00', t: '#000', base: 'A sports physiotherapist with a Master in Sports Physiotherapy. His special interests are lower back pain and hamstring and thigh injuries in sport.' },
+    anthony: { first: 'Anthony', name: 'Anthony Hawke', url: BOOK + '/practitioner/1', c: '#f6bb00', t: '#000', base: 'A sports physiotherapist with a Master in Sports Physiotherapy. His special interests are lower back pain and hamstring and thigh injuries in sport.' },
     james: { first: 'James', name: 'James Murphy', url: BOOK + '/practitioner/17', c: '#0099dc', t: '#000', base: 'Has a special interest in endurance sports and overload injuries.' },
     michelle: { first: 'Michelle', name: 'Michelle Lieu', url: BOOK + '/practitioner/15', c: '#ec0005', t: '#fff', base: 'Focuses on headache, migraine and upper limb care.' }
   };
