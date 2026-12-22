@@ -222,3 +222,5 @@ h1{font-size:clamp(2.6rem,min(5.1vw,9.2svh),4.55rem);line-height:.96}
 .page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}.page__back{margin-left:auto;font-weight:600;padding-block:11px;white-space:nowrap}
 .plain{flex:1;padding-block:clamp(40px,6vw,88px) var(--sec)}.plain>*{max-width:720px}.plain h1{font-size:clamp(1.65rem,5vw,3.4rem);overflow-wrap:break-word}.plain section{margin-top:clamp(36px,5vw,56px)}.plain h2{font-size:clamp(1.4rem,2.4vw,2rem);margin-bottom:12px}.plain h3{font-size:1.08rem;margin-top:22px}.plain p{margin-top:6px}.plain h2+p+p{margin-top:12px}
 @media(max-width:560px){.page .nav__in{gap:12px}.page__back{font-size:15px}.page__back span{display:none}}
+/* Appear one at a time on scroll (site.js adds and removes these) */
+.rise{opacity:0;transform:translateY(20px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}.rise.is-up{opacity:1;transform:none}

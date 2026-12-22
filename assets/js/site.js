@@ -232,6 +232,29 @@
   new IntersectionObserver(([e]) => { e.isIntersecting ? go() : film.pause(); }).observe($('.hero'));
   sync();
 
+  /* things appear one at a time as you scroll to them; quotes come a beat after what leads into them */
+  if (!calm) {
+    const small = matchMedia('(max-width:860px)'), queue = []; let timer = 0, last = -1e4, soon = null;
+    const gap = el => el.matches('blockquote,.revs') ? (small.matches ? 700 : 380) : el.matches('.qa,.values li,.sci a') ? 130 : small.matches ? 360 : 170;
+    const show = el => { if (el.dataset.up) return; el.dataset.up = 1; eye.unobserve(el); el.classList.add('is-up'); setTimeout(() => el.classList.remove('rise', 'is-up'), 900); };
+    const step = () => {
+      timer = 0; queue.sort((x, y) => x.nth - y.nth);
+      // anything already near the top of the screen or past it is shown at once: nobody waits to read what they've reached
+      for (let i = queue.length; i--;) if (queue[i].dataset.up || queue[i].getBoundingClientRect().top < innerHeight * 0.42) show(queue.splice(i, 1)[0]);
+      if (!queue.length) return;
+      const left = last + gap(queue[0]) - performance.now();
+      if (left <= 0) { show(queue.shift()); last = performance.now(); }
+      if (queue.length) timer = setTimeout(step, Math.max(30, left > 0 ? left : gap(queue[0])));
+    };
+    const add = els => { els.forEach(el => { if (!queue.includes(el)) queue.push(el); }); clearTimeout(timer); clearTimeout(soon); soon = setTimeout(step, 20); };
+    const eye = new IntersectionObserver(es => { const now = es.filter(e => e.isIntersecting).map(e => e.target); if (now.length) add(now); }, { rootMargin: '99999px 0px -14% 0px' });
+    const all = $$('.revs,.motion__say>h2,.motion__say>p,.values li,.motion__vid img,.team .head>*,.bio>img,.bio>div>*,.pieces__in h2,.pieces__list>div,.frus h2,.frus article>*,.first__pic img,.first h2,.first li,.first li p,.first .btn,.say__box>h2,.say__box>blockquote,.say__by,.say__box li,.faq h2,.sci>*,.qa,.visit h2,.visit dl>div');
+    all.forEach((el, i) => { el.nth = i; el.classList.add('rise'); eye.observe(el); });
+    new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); add(all.filter(el => !el.dataset.up)); } }).observe($('.foot'));
+    document.addEventListener('focusin', e => all.forEach(el => { if (el.contains(e.target) || e.target.contains(el)) show(el); }));
+    addEventListener('beforeprint', () => all.forEach(show));
+  }
+
   const top = () => scrollTo({ top: 0, behavior: 'instant' });
   if (!location.hash) { top(); addEventListener('pageshow', top); }
 })();
