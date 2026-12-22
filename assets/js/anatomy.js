@@ -59,6 +59,7 @@ const FIBRES = [
   [/infraspinatus|teres m/i, [1, 0.45, 0]], [/soleus|gastrocnemius|calcaneal/i, [0, 1, 0]], [/frontalis/i, [0, 1, 0]], [/temporalis/i, [0, 1, -0.3]]
 ];
 
+const FIB = 82; // cm covered by the packed fibre coordinates, either side of a muscle's middle
 const niceName = n => n.replace(/ \(2\)$/, '').replace(/^Set of /i, '')
   .replace(/\b(left|right) /gi, '').replace(/ of (left|right) /gi, ' of ').replace(/^./, c => c.toUpperCase());
 
@@ -102,19 +103,24 @@ export function mountAnatomy({ stage, onPick, onName, onReady, onFail, onProgres
 float zone(){ float m = smoothstep(uBand.x-.03, uBand.x+.03, vW.y)*(1.-smoothstep(uBand.y-.03, uBand.y+.03, vW.y));
   if (uSph[0].w > 0.) { float s = 0.; for (int i=0;i<12;i++) if (uSph[i].w > 0.) s = max(s, 1.-smoothstep(uSph[i].w*.55, uSph[i].w, distance(vW, uSph[i].xyz))); m *= s; }
   return m; }`;
-  const mats = {};
-  const makeMat = (kind, on, lift = 0) => {
+  // One texel per body part: is it showing, is it lit. Changing area or layer only rewrites this, so nothing heavy happens on a tap.
+  const flags = new Uint8Array(1024 * 4), state = new THREE.DataTexture(flags, 1024, 1); state.needsUpdate = true; uni.uState = { value: state };
+  // The muscle grain is read from this noise tile rather than worked out from scratch for every pixel.
+  const N = 256, rnd = new Float32Array(N * N), tile = new Uint16Array(N * N * 2);
+  for (let i = 0, k = 1234567; i < rnd.length; i++) { k = (Math.imul(k ^ (k >>> 15), 2246822519) + 3266489917 + i) | 0; let t = Math.imul(k ^ (k >>> 13), 1274126177); t ^= t >>> 16; rnd[i] = (t >>> 0) / 4294967296; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 2; tile[i] = THREE.DataUtils.toHalfFloat(rnd[y * N + x]); tile[i + 1] = THREE.DataUtils.toHalfFloat(rnd[((y + 17) % N) * N + (x + 37) % N]); }
+  const noise = new THREE.DataTexture(tile, N, N, THREE.RGFormat, THREE.HalfFloatType); noise.wrapS = noise.wrapT = THREE.RepeatWrapping; noise.magFilter = noise.minFilter = THREE.LinearFilter; noise.needsUpdate = true; uni.uNoise = { value: noise };
+  const makeMat = (kind, lift = 0) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'bone' ? 0.62 : 0.46, metalness: 0, side: THREE.DoubleSide, polygonOffset: !!lift, polygonOffsetFactor: 0, polygonOffsetUnits: -lift });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFib;\nvarying vec3 vFib, vW;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFib = aFib; vW = (modelMatrix*vec4(transformed, 1.)).xyz;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFib; attribute float aId; uniform sampler2D uState;\nvarying vec3 vFib, vW; flat varying float vOn;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFib = aFib*FIB; vW = (modelMatrix*vec4(transformed, 1.)).xyz;'.replace('FIB', FIB.toFixed(1)))
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 st = texelFetch(uState, ivec2(int(aId+.5), 0), 0); vOn = st.g; if (st.r < .5) gl_Position = vec4(2., 2., 2., 1.);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uFocus, uPulse, uAmp; varying vec3 vFib;
+uniform float uFocus, uPulse, uAmp; uniform sampler2D uNoise; varying vec3 vFib; flat varying float vOn;
 ${ZONE}
-float hh(vec2 p){ p = fract(p*vec2(123.34, 345.45)); p += dot(p, p+34.345); return fract(p.x*p.y); }
-float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
-float vn3(vec3 p){ float z=floor(p.z), f=fract(p.z); f=f*f*(3.-2.*f); return mix(vn(p.xy+z*17.17), vn(p.xy+(z+1.)*17.17), f); }
+float vn3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 rg = texture2D(uNoise, (i.xy+vec2(37.,17.)*i.z+f.xy+.5)/256.).rg; return mix(rg.x, rg.y, f.z); }
 float layer(vec3 q, float fr, float al){ vec3 p = vec3(q.yz*fr, q.x*al); float w = max(length(fwidth(p.xy)), 1e-4); return (vn3(p)-.5)*(1.-smoothstep(.35,1.1,w)); }
 float relief(vec3 q){ return ${kind === 'bone' ? 'layer(q,1.6,1.6)*.5 + layer(q,5.,5.)*.35' : 'layer(q,3.2,.12)*.9 + layer(q,8.,.3)*.75 + layer(q,19.,.7)*.5'}; }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -126,9 +132,10 @@ ${kind === 'bone' ? 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.18))*vec3(.
 float g = dot(diffuseColor.rgb, vec3(.35,.5,.15));
 vec3 plaster = clamp(vec3(.80,.785,.765) + (g-.34)*vec3(.62,.6,.58), 0., 1.);
 diffuseColor.rgb = mix(diffuseColor.rgb, plaster, mix(${kind === 'bone' ? '.2' : '.34'}, .97, uFocus));
-${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.0,.003)*(.55+g*1.1), uFocus*uAmp*(.66+.34*uPulse)*zone());' : ''}`)
+float lit = vOn > .5 ? uFocus*uAmp*zone() : 0.;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.0,.003)*(.55+g*1.1), lit*(.66+.34*uPulse));`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : ''}`)
+totalEmissiveRadiance += vec3(.34,.0,.0)*uPulse*lit;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float hgt = rel*${kind === 'bone' ? '.0007' : 'mix(.0016,.0006,pale)'};
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -136,12 +143,11 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
   vec3 grad = sign(det)*(dFdx(hgt)*r1 + dFdy(hgt)*r2);
   normal = normalize(abs(det)*normal - grad); }`);
     };
-    m.customProgramCacheKey = () => kind + on;
+    m.customProgramCacheKey = () => kind;
     return m;
   };
-  for (const k of ['bone', 'muscle']) { mats[k] = makeMat(k, false); mats[k + 'On'] = makeMat(k, true); }
   // The rectus sits just under a pale sheath; draw it in front, as anatomy charts do.
-  const rectus = makeMat('muscle', false, 1900), rectusOn = makeMat('muscle', true, 1900), alba = makeMat('bone', false, 2300);
+  const mats = { muscle: makeMat('muscle'), bone: makeMat('bone'), rectus: makeMat('muscle', 1900), alba: makeMat('bone', 2300) };
 
   // seen from the other side, the area glows through whatever is in front of it (once per pixel, so overlaps stay even)
   const through = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -40,
@@ -151,8 +157,8 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
 
   const parts = [];
   let layer = 'muscles', region = null, hint = null, alive = false, dirty = true, visible = false;
-  let idle = !reduceMotion, tween = null, focusTo = 0, since = 0, sway = 1, w = 1, h = 1, zoom = 1, free = 1, cur = home();
-  const tmp = new THREE.Vector3(), tgt = new THREE.Vector3();
+  let idle = !reduceMotion, tween = null, focusTo = 0, since = 0, sway = 1, w = 0, h = 0, zoom = 1, free = 1, cur = home();
+  const tmp = new THREE.Vector3(), sph = new THREE.Spherical();
 
   const camFrom = v => {
     const a = THREE.MathUtils.degToRad(v[2]); const fit = Math.max(1, 0.62 / free) * zoom;
@@ -164,25 +170,34 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
     cur = v;
     const { t, p } = camFrom(v); const a = polar(camera.position, controls.target), b = polar(p, t);
     let dθ = b.theta - a.theta; dθ = ((dθ + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-    tween = { t0: performance.now(), ms: reduceMotion ? 1 : ms, a, b, dθ, f: controls.target.clone(), t }; dirty = true;
+    tween = { at: 0, ms: reduceMotion ? 1 : ms, a, b, dθ, f: controls.target.clone(), t }; dirty = true;
   };
 
   const lit = (q, v) => {
     if (!v) return false; if (v.all) return true;
     return q.layer !== 'skeleton' && v.on.test(q.name);
   };
+  const glow = new Map(), skins = {};
   const paint = () => {
-    const v = VIEWS[region || hint] || null;
+    const id = region || hint, v = VIEWS[id] || null, back = [];
     for (const q of parts) {
-      const bone = q.layer === 'skeleton', on = lit(q, v);
-      let show = true, mat = bone ? (on ? mats.boneOn : mats.bone) : (on ? mats.muscleOn : mats.muscle);
-      if (/rectus abdominis/i.test(q.name)) mat = on ? rectusOn : rectus; else if (q.name === 'Linea alba') mat = alba;
-      if (layer === 'deep' && q.layer === 'superficial muscles' && !(v && v.keep && v.keep.test(q.name))) show = false;
-      q.mesh.visible = show; q.mesh.material = mat; q.pick = show;
-      q.back = !!(v && v.face !== undefined && on && show);
-      if (q.back && !q.thru) { q.thru = new THREE.Mesh(q.mesh.geometry, through); q.thru.matrixAutoUpdate = false; q.thru.matrix.copy(q.mesh.matrix); q.thru.renderOrder = 5; q.mesh.parent.add(q.thru); q.thru.updateMatrixWorld(true); }
-      if (q.thru) q.thru.visible = q.back;
+      const on = lit(q, v), show = !(layer === 'deep' && q.layer === 'superficial muscles' && !(v && v.keep && v.keep.test(q.name)));
+      q.pick = show; flags[q.id * 4] = show ? 255 : 0; flags[q.id * 4 + 1] = on ? 255 : 0;
+      if (v && v.face !== undefined && on && show && q.skin) back.push(q);
     }
+    state.needsUpdate = true;
+    // the see-through glow only needs the lit muscles, so it gets its own short list, kept for next time
+    const key = back.length ? id + layer : '';
+    if (key && !glow.has(key)) {
+      const byskin = {}; for (const q of back) (byskin[q.skin] ??= []).push(q);
+      glow.set(key, Object.entries(byskin).map(([k, list]) => {
+        const src = skins[k].geometry, idx = new Uint32Array(list.reduce((n, q) => n + q.count, 0)); let o = 0;
+        for (const q of list) { idx.set(src.index.array.subarray(q.start, q.start + q.count), o); o += q.count; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position); g.setIndex(new THREE.BufferAttribute(idx, 1));
+        const m = new THREE.Mesh(g, through); m.scale.setScalar(2); m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m;
+      }));
+    }
+    glow.forEach((list, k) => list.forEach(m => { m.visible = k === key; }));
     if (v) {
       uni.uBand.value.set(...(v.band || [-9, 9]));
       uni.uSph.value.forEach((u, i) => { const p = v.spots && v.spots[i]; p ? u.set(...p) : u.set(0, 0, 0, 0); });
@@ -204,38 +219,50 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
     }
   };
 
+  // Slower devices get a slightly softer picture rather than a jerky one.
+  const best = Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2); let ratio = best, slow = 0, seen = 0, sum = 0, before = 0, settled = false;
+  const pace = gap => {
+    if (settled || gap > 120) return; seen++; sum += gap; if (seen < 40) return;
+    const avg = sum / seen; seen = 0; sum = 0;
+    if (before) { if (avg > before * 0.88) { settled = true; if (slow === 1) ratio = best; } before = 0; if (settled && slow === 1) { renderer.setPixelRatio(ratio); dirty = true; return; } }
+    if (!settled && avg > 21 && ratio > 1) { before = avg; slow++; ratio = Math.max(1, ratio * 0.78); renderer.setPixelRatio(ratio); dirty = true; }
+  };
+  let raf = 0, last = 0, spin = 0.45, still = true;
   const frame = now => {
-    if (!alive || !visible) return;
-    requestAnimationFrame(frame);
+    raf = 0; if (!alive || !visible) { last = 0; return; }
+    raf = requestAnimationFrame(frame);
+    const gap = last ? now - last : 16.7, dt = Math.min(gap, 40); last = now; if (!still) pace(gap); still = true;
     if (tween) {
-      const k = Math.min(1, (now - tween.t0) / tween.ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      tween.at += dt; const k = Math.min(1, tween.at / tween.ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       const { a, b } = tween; controls.target.lerpVectors(tween.f, tween.t, e);
-      camera.position.setFromSpherical(new THREE.Spherical(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + tween.dθ * e)).add(controls.target);
+      camera.position.setFromSpherical(sph.set(a.radius + (b.radius - a.radius) * e, a.phi + (b.phi - a.phi) * e, a.theta + tween.dθ * e)).add(controls.target);
       if (k >= 1) tween = null; dirty = true;
     }
-    if (Math.abs(uni.uFocus.value - focusTo) > 0.004) { uni.uFocus.value += (focusTo - uni.uFocus.value) * (reduceMotion ? 1 : 0.1); dirty = true; } else if (uni.uFocus.value !== focusTo) { uni.uFocus.value = focusTo; dirty = true; }
+    if (Math.abs(uni.uFocus.value - focusTo) > 0.004) { uni.uFocus.value += (focusTo - uni.uFocus.value) * (reduceMotion ? 1 : 1 - Math.pow(0.9, dt / 16.7)); dirty = true; } else if (uni.uFocus.value !== focusTo) { uni.uFocus.value = focusTo; dirty = true; }
     // the chosen area pulses red about once every second and a half; a steady red if the visitor prefers less motion
     if (region && !reduceMotion) { uni.uPulse.value = 0.5 - 0.5 * Math.cos((now - since) / 1500 * Math.PI * 2); dirty = true; }
     else if (uni.uPulse.value !== (region ? 0.7 : 0.25)) { uni.uPulse.value = region ? 0.7 : 0.25; dirty = true; }
     // at rest the body only sways, so it never pulls attention from the choices
     const az = controls.getAzimuthalAngle(); if (az > 0.5) sway = 1; else if (az < -0.32) sway = -1;
-    controls.autoRotate = idle && !tween && !region && !hint; controls.autoRotateSpeed = 0.45 * sway;
-    if (controls.update() || controls.autoRotate) dirty = true;
+    controls.autoRotate = idle && !tween && !region && !hint; spin += (0.45 * sway - spin) * (1 - Math.exp(-dt / 500)); controls.autoRotateSpeed = spin; // eases round at each end
+    controls.dampingFactor = 1 - Math.pow(0.92, dt / 16.7);
+    if (controls.update(dt / 1000) || controls.autoRotate) dirty = true;
     if (!dirty) return;
-    dirty = false; rig.position.copy(controls.target); rig.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), 0));
-    const dz = camera.position.distanceToSquared(controls.target); rectus.polygonOffsetUnits = rectusOn.polygonOffsetUnits = -12000 / dz; alba.polygonOffsetUnits = -15000 / dz;
+    dirty = false; still = false; rig.position.copy(controls.target); rig.rotation.set(0, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), 0);
+    const dz = camera.position.distanceToSquared(controls.target); mats.rectus.polygonOffsetUnits = -12000 / dz; mats.alba.polygonOffsetUnits = -15000 / dz;
     const fv = VIEWS[region || hint];
     if (fv && fv.face !== undefined) { const d = Math.cos(controls.getAzimuthalAngle() - THREE.MathUtils.degToRad(fv.face)); uni.uThru.value = 0.36 * THREE.MathUtils.smoothstep(-d, -0.15, 0.55); } else uni.uThru.value = 0;
     renderer.render(scene, camera); placePins();
   };
-  const wake = () => { if (alive && visible) { dirty = true; requestAnimationFrame(frame); } };
+  const wake = () => { dirty = true; if (alive && visible && !raf) raf = requestAnimationFrame(frame); }; // never more than one loop
 
   const size = () => {
-    const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return; w = r.width; h = r.height;
+    const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return; if (r.width === w && r.height === h) return; const was = h; w = r.width; h = r.height;
     renderer.setSize(w, h, false); const inset = getInset ? getInset() : 0; free = (w - inset) / h; camera.aspect = w / h;
     if (inset) camera.setViewOffset(w, h, inset / 2, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
     const { t, p } = camFrom(cur); dirty = true;
-    if (tween) { tween.t = t; tween.b = polar(p, t); return; } // mid-move: keep gliding to the new spot
+    // the frame changed height as a move began: start from the same picture, so the body glides instead of jumping
+    if (tween) { const k = h / was; tween.f.y += (was - h) / 2 * (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * tween.a.radius / was); tween.a.radius *= k; tween.t = t; tween.b = polar(p, t); wake(); return; }
     controls.target.copy(t); camera.position.copy(p);
   };
   new ResizeObserver(size).observe(stage);
@@ -262,17 +289,17 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-    const r = hit(e); if (r) { onName(niceName(r.part.name), r.part.layer); onPick(regionOf(r), niceName(r.part.name)); }
+    const r = hit(e); if (r) { onPick(regionOf(r), niceName(r.part.name)); onName(niceName(r.part.name), r.part.layer); }
   });
   if (!coarse) canvas.addEventListener('pointermove', e => {
-    if (e.buttons || performance.now() - hoverT < 60) return; hoverT = performance.now();
+    if (e.buttons || tween || performance.now() - hoverT < 100) return; hoverT = performance.now();
     const r = hit(e); canvas.style.cursor = r ? 'pointer' : 'grab'; onName(r ? niceName(r.part.name) : null, r && r.part.layer);
   });
   canvas.addEventListener('pointerleave', () => onName(null));
 
-  const bake = (geo, part) => {
+  const bake = (geo, part, put) => {
     // Fibre coordinates (cm): along the muscle, and two across it. They drive the fine striation in the shader.
-    const pos = geo.attributes.position, n = pos.count, s = 1; let m = new THREE.Vector3();
+    const pos = geo.attributes.position, n = pos.count; let m = new THREE.Vector3();
     const P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { tmp.fromBufferAttribute(pos, i).applyMatrix4(part.mesh.matrixWorld); P.set([tmp.x, tmp.y, tmp.z], i * 3); m.add(tmp); } m.divideScalar(n);
     let ax = null; const right = /\bright\b/i.test(part.name); const f = FIBRES.find(f => f[0].test(part.name));
     if (f) ax = new THREE.Vector3(...f[1]).multiply(new THREE.Vector3(right ? -1 : 1, 1, 1)).normalize();
@@ -282,34 +309,68 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
       ax = new THREE.Vector3(0.31, 0.87, 0.23); for (let k = 0; k < 24; k++) ax.set(c[0] * ax.x + c[1] * ax.y + c[2] * ax.z, c[1] * ax.x + c[3] * ax.y + c[4] * ax.z, c[2] * ax.x + c[4] * ax.y + c[5] * ax.z).normalize();
     }
     const u = new THREE.Vector3(Math.abs(ax.x) > 0.8 ? 0 : 1, Math.abs(ax.x) > 0.8 ? 1 : 0, 0).cross(ax).normalize(), v = new THREE.Vector3().crossVectors(ax, u);
-    const F = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const x = P[i * 3] - m.x, y = P[i * 3 + 1] - m.y, z = P[i * 3 + 2] - m.z; F[i * 3] = (x * ax.x + y * ax.y + z * ax.z) * 100 * s; F[i * 3 + 1] = (x * u.x + y * u.y + z * u.z) * 100; F[i * 3 + 2] = (x * v.x + y * v.y + z * v.z) * 100; }
-    geo.setAttribute('aFib', new THREE.BufferAttribute(F, 3));
+    for (let i = 0; i < n; i++) { const x = P[i * 3] - m.x, y = P[i * 3 + 1] - m.y, z = P[i * 3 + 2] - m.z; put(i, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], (x * ax.x + y * ax.y + z * ax.z) * 100, (x * u.x + y * u.y + z * u.z) * 100, (x * v.x + y * v.y + z * v.z) * 100); }
   };
 
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('assets/model/ecorche.meshopt.glb', g => {
-    g.scene.updateMatrixWorld(true);
-    g.scene.traverse(o => {
-      if (!o.isMesh) return; const d = o.userData.name ? o.userData : o.parent.userData;
-      if (/rectus abdominis|linea alba/i.test(d.name)) { o.position.z += 40; o.updateMatrixWorld(true); }
-      const part = { mesh: o, name: d.name || o.name, layer: d.layer, pick: true }; o.userData.part = part;
-      bake(o.geometry, part); parts.push(part); o.matrixAutoUpdate = false;
+  const breathe = () => new Promise(r => setTimeout(r));
+  const pack = async () => {
+    const sets = {}, i16 = x => Math.max(-32767, Math.min(32767, Math.round(x * 32767)));
+    const rank = { 'superficial muscles': 0, 'deep muscles': 1, skeleton: 2 };
+    parts.sort((a, b) => rank[a.layer] - rank[b.layer]); // outermost first, so hidden pixels are skipped early
+    parts.forEach((q, i) => {
+      q.id = i; const g = q.mesh.geometry, k = q.name === 'Linea alba' ? 'alba' : /rectus abdominis/i.test(q.name) ? 'rectus' : q.layer === 'skeleton' ? 'bone' : 'muscle';
+      q.skin = k; const S = sets[k] ??= { verts: 0, idx: 0 }; q.base = S.verts; q.start = S.idx; q.count = g.index.count; S.verts += g.attributes.position.count; S.idx += q.count;
     });
-    scene.add(g.scene); paint(); size(); alive = true; onReady(parts.length); wake();
+    for (const S of Object.values(sets)) { S.pos = new Int16Array(S.verts * 4); S.fib = new Int16Array(S.verts * 4); S.nor = new Int16Array(S.verts * 4); S.col = new Uint8Array(S.verts * 4); S.index = new Uint32Array(S.idx); }
+    const nm = new THREE.Matrix3(); let t = performance.now();
+    for (const q of parts) {
+      const g = q.mesh.geometry, S = sets[q.skin], { normal, color } = g.attributes, idx = g.index.array; nm.getNormalMatrix(q.mesh.matrixWorld);
+      bake(g, q, (i, x, y, z, a, b, c) => {
+        const o = (q.base + i) * 4; S.pos[o] = i16(x / 2); S.pos[o + 1] = i16(y / 2); S.pos[o + 2] = i16(z / 2); S.pos[o + 3] = q.id;
+        S.fib[o] = i16(a / FIB); S.fib[o + 1] = i16(b / FIB); S.fib[o + 2] = i16(c / FIB);
+        tmp.fromBufferAttribute(normal, i).applyNormalMatrix(nm); S.nor[o] = i16(tmp.x); S.nor[o + 1] = i16(tmp.y); S.nor[o + 2] = i16(tmp.z);
+      });
+      S.col.set(color.array.subarray(0, color.count * 4), q.base * 4);
+      for (let i = 0; i < idx.length; i++) S.index[q.start + i] = idx[i] + q.base;
+      if (performance.now() - t > 9) { await breathe(); t = performance.now(); }
+    }
+    for (const [k, S] of Object.entries(sets)) {
+      const g = new THREE.BufferGeometry(), pos = new THREE.InterleavedBuffer(S.pos, 4);
+      const four = a => new THREE.InterleavedBuffer(a, 4);
+      g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('aId', new THREE.InterleavedBufferAttribute(pos, 1, 3, false));
+      g.setAttribute('aFib', new THREE.InterleavedBufferAttribute(four(S.fib), 3, 0, true)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(four(S.nor), 3, 0, true));
+      g.setAttribute('color', new THREE.BufferAttribute(S.col, 4, true)); g.setIndex(new THREE.BufferAttribute(S.index, 1));
+      const m = new THREE.Mesh(g, mats[k]); m.scale.setScalar(2); m.frustumCulled = false; m.renderOrder = { muscle: 1, rectus: 2, alba: 3, bone: 4 }[k]; skins[k] = m; scene.add(m);
+    }
+  };
+
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('assets/model/ecorche.meshopt.glb', async g => {
+    try {
+      g.scene.updateMatrixWorld(true);
+      g.scene.traverse(o => {
+        if (!o.isMesh) return; const d = o.userData.name ? o.userData : o.parent.userData;
+        if (/rectus abdominis|linea alba/i.test(d.name)) { o.position.z += 40; o.updateMatrixWorld(true); }
+        const part = { mesh: o, name: d.name || o.name, layer: d.layer, pick: true }; o.userData.part = part; parts.push(part);
+      });
+      await pack(); paint(); size();
+      // get every shader ready now, so the first tap has nothing to wait for
+      const warm = new THREE.Mesh(skins.alba.geometry, through); scene.add(warm); renderer.compile(scene, camera); scene.remove(warm);
+      alive = true; onReady(parts.length); wake();
+    } catch (e) { onFail(e); }
   }, e => onProgress && onProgress(e.loaded / (e.total || 6004016)), onFail);
 
   return {
-    setPins, select(id) { region = id && VIEWS[id] ? id : null; hint = null; since = performance.now(); idle = false; zoom = 1; paint(); flyTo(region ? viewOf(region) : home()); wake(); },
+    setPins, select(id) { onName(null); region = id && VIEWS[id] ? id : null; hint = null; since = performance.now(); idle = false; zoom = 1; paint(); flyTo(region ? viewOf(region) : home()); wake(); },
     // hovering a choice tints that area and turns the body to face it, without zooming
     hint(id) { if (region || hint === (id || null)) return; hint = id && VIEWS[id] ? id : null; paint(); if (hint) { const v = home().slice(); v[2] = VIEWS[hint].near[2]; flyTo(v, 900); } else { idle = true; flyTo(home(), 900); } wake(); },
-    setLayer(l) { layer = l; paint(); wake(); },
+    setLayer(l) { onName(null); layer = l; paint(); wake(); },
     // front, back and whole body keep the chosen area lit, and stay slightly side-on so depth reads
-    turn(dir) {
+    turn(dir) { onName(null);
       idle = false; const v = (region ? viewOf(region) : home()).slice(), H = home(), side = v[2] < 0 ? -1 : 1;
       if (dir === 'whole') { v[0] = H[0]; v[1] = H[1]; v[3] = H[3]; v[4] = 0; } else v[2] = side * (dir === 'back' ? 150 : 30);
       flyTo(v); wake();
     },
-    reset() { region = null; hint = null; idle = !reduceMotion; zoom = 1; paint(); flyTo(home()); wake(); },
+    reset() { onName(null); region = null; hint = null; idle = !reduceMotion; zoom = 1; paint(); flyTo(home()); wake(); },
     debug: { parts, camera, controls, renderer, wake, scene, uni }
   };
 }

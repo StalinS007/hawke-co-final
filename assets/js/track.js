@@ -1,5 +1,5 @@
 /* Visitor tracking.
-   Put the clinic's Google Analytics ID (G-XXXXXXXXXX) in GA_ID to switch it on.
+   Put the clinic's Google Analytics ID (G-XXXXXXXXXX) in GA_ID to switch it on, and update the wording in privacy.html the same day (it says nothing is sent or saved).
    While GA_ID is empty, events stay in this page's memory only: nothing is sent or stored.
    Before switching on: Anthony's OK and a privacy notice, because pain_search includes what people type about their health. */
 (() => {

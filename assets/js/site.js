@@ -148,7 +148,7 @@
   }
   const load = async () => {
     try {
-      const { mountAnatomy } = await import('./anatomy.js?v=11');
+      const { mountAnatomy } = await import('./anatomy.js?v=12');
       viewer = mountAnatomy({
         stage, reduceMotion: calm,
         onReady() { anat.classList.add('is-live'); if (region) viewer.select(close); },
