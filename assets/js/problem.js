@@ -27,7 +27,10 @@
     { id: 'thigh', name: 'Hamstring and thigh', w: 'hamstring|hammy|hammies|thigh|back of my leg|corked|corky' },
     { id: 'thigh', view: 'quad', name: 'Thigh', w: 'quad|quadricep|front of my thigh' },
     { id: 'thigh', as: 'Hip and groin', view: 'hip', name: 'Hip and groin', w: 'hip|groin|glute|gluteal|butt|bum|buttock|piriformis|adductor|hip flexor|itb|it band' },
-    { id: 'leg', name: 'Overload injuries', w: 'shin splint|stress fracture|stress reaction|achilles|tendonitis|tendinitis|tendinopathy|runners knee|overload|overuse|jumpers knee' },
+    // overload on its own shows several common spots; a named spot shows that spot
+    { id: 'leg', general: 1, name: 'Overload injuries', w: 'stress fracture|stress reaction|tendonitis|tendinitis|tendinopathy|overload|overuse' },
+    { id: 'leg', view: 'lower', name: 'Overload injuries', w: 'shin splint|achilles' },
+    { id: 'leg', view: 'knee', name: 'Overload injuries', w: 'runners knee|runner knee|jumpers knee|jumper knee' },
     { id: 'leg', view: 'foot', name: 'Overload injuries', w: 'plantar fasciitis|plantar' },
     { id: 'leg', as: 'Knee', view: 'knee', name: 'Knee', w: 'knee|kneecap|acl|mcl|pcl|meniscus|patella' },
     { id: 'leg', as: 'Ankle and foot', view: 'foot', name: 'Ankle and foot', w: 'ankle|foot|feet|heel|toe|arch|sole' },
@@ -78,6 +81,11 @@
     };
     var hits = find(AREAS), first = hits.filter(function (a) { return a.first; });
     if (first.length) hits = first;
+    // "tendonitis in my knee": keep the overload card, but show the knee; "shoulder tendonitis" is just the shoulder
+    if (hits.length > 1 && hits.some(function (a) { return a.general; })) {
+      hits = hits.filter(function (a) { return !a.general; });
+      if (hits.length === 1 && hits[0].id === 'leg') hits = [{ id: 'leg', view: hits[0].view, name: 'Overload injuries', w: '' }];
+    }
     // "leg" on its own adds nothing once a more exact part is named
     if (hits.length > 1) hits = hits.filter(function (a) { return !(a.as === 'Lower leg' && !/ (calf|calves|shin) /.test(s)); });
     if (!hits.length) hits = find(CONTEXT).slice(0, 1);

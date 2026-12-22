@@ -133,14 +133,14 @@
   }
   const load = async () => {
     try {
-      const { mountAnatomy } = await import('./anatomy.js?v=9');
+      const { mountAnatomy } = await import('./anatomy.js?v=10');
       viewer = mountAnatomy({
         stage, reduceMotion: calm,
         onReady() { anat.classList.add('is-live'); if (region) viewer.select(close); },
         onProgress(k) { $('#load').textContent = `Loading 3D anatomy ${Math.min(99, Math.round(k * 100))}%`; },
         onFail() { $('#load').remove(); $('.anat__tools').remove(); $('.anat__sub').textContent = 'Choose an area to see who can help.'; },
         onName(n) { if (n !== shown) { shown = n; nameEl.textContent = n || ''; } },
-        onPick(id) { if (id && (!region || region.id !== id)) pick(id, { how: '3d body' }); }
+        onPick(id) { if (id === 'lower') { if (close !== 'lower') pick('leg', { as: 'Lower leg', view: 'lower', how: '3d body' }); } else if (id && (!region || region.id !== id)) pick(id, { how: '3d body' }); }
       });
     } catch (e) { $('#load')?.remove(); }
   };

@@ -14,6 +14,8 @@ const rx = list => new RegExp(list, 'i');
    face: the side the area sits on, so it glows through the body when seen from the other side
    view: [target y, distance, angle in degrees (0 front, 180 back), height offset, target x] */
 const KNEES = [[0.08, 0.45, 0, 0.15], [-0.08, 0.45, 0, 0.15]];
+/* common overload spots, both sides: shoulder, elbow, hip, knee, shin, Achilles */
+const OVERLOAD = [[0.17, 1.37, -0.01, 0.11], [0.215, 1.12, 0, 0.085], [0.115, 0.89, -0.035, 0.13], [0.08, 0.45, 0.01, 0.1], [0.075, 0.27, 0.03, 0.07], [0.07, 0.1, -0.04, 0.085]].flatMap(([x, y, z, r]) => [[x, y, z, r], [-x, y, z, r]]);
 const JOINTS = [[0.17, 1.37, -0.01, 0.13], [-0.17, 1.37, -0.01, 0.13], [0.11, 0.87, 0, 0.13], [-0.11, 0.87, 0, 0.13], [0.08, 0.45, 0, 0.13], [-0.08, 0.45, 0, 0.13]];
 export const VIEWS = {
   head: { on: rx('frontalis|temporalis|splenius|semispinalis c|obliquus capitis|rectus capitis|longissimus capitis|descending part of .*trapezius|sternocleidomastoid|levator scapulae|masseter'),
@@ -25,8 +27,7 @@ export const VIEWS = {
   back: { on: rx('iliocostalis|longissimus thoracis|multifidus|spinalis thoracis|quadratus lumborum|rotatores|thoracolumbar|latissimus'),
     bones: rx('lumbar vertebra|sacrum|twelfth thoracic'), band: [0.9, 1.17], spots: [[0, 1.05, -0.08, 0.17]], face: 180, view: [1.06, 2.0, 146, 0.12, 0] },
   thigh: { on: rx('semitendinosus|semimembranosus|biceps femoris'), keep: rx('semimembranosus|long head of .*biceps femoris'), bones: rx('femur'), face: 180, view: [0.76, 2.0, 134, 0.08, 0] },
-  leg: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus|flexor hallucis longus|flexor digitorum longus|plantaris|popliteus'),
-    keep: rx('soleus|calcaneal'), bones: rx('tibia|fibula|calcaneus|talus|metatarsal'), view: [0.48, 1.9, 122, 0.1, 0] },
+  leg: { all: true, spots: OVERLOAD, view: [0.78, 3.5, 48, 0.06, 0] },
   postop: { all: true, spots: JOINTS, view: [0.86, 3.1, 34, 0.06, 0] },
   persistent: { all: true, amp: 0.6, view: [0.86, 3.1, -34, 0.06, 0] },
   /* closer areas, used when someone writes the exact spot */
@@ -91,11 +92,11 @@ export function mountAnatomy({ stage, onPick, onName, onReady, onFail, onProgres
   controls.minPolarAngle = Math.PI * 0.28; controls.maxPolarAngle = Math.PI * 0.66; controls.rotateSpeed = 0.75;
   canvas.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
 
-  const uni = { uFocus: { value: 0 }, uPulse: { value: 0 }, uAmp: { value: 1 }, uBand: { value: new THREE.Vector2(-9, 9) }, uSph: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uThru: { value: 0 } };
+  const uni = { uFocus: { value: 0 }, uPulse: { value: 0 }, uAmp: { value: 1 }, uBand: { value: new THREE.Vector2(-9, 9) }, uSph: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uThru: { value: 0 } };
   // Only the part of a muscle or bone that belongs to the area lights up, with a soft edge.
-  const ZONE = `uniform vec2 uBand; uniform vec4 uSph[6]; varying vec3 vW;
+  const ZONE = `uniform vec2 uBand; uniform vec4 uSph[12]; varying vec3 vW;
 float zone(){ float m = smoothstep(uBand.x-.03, uBand.x+.03, vW.y)*(1.-smoothstep(uBand.y-.03, uBand.y+.03, vW.y));
-  if (uSph[0].w > 0.) { float s = 0.; for (int i=0;i<6;i++) if (uSph[i].w > 0.) s = max(s, 1.-smoothstep(uSph[i].w*.55, uSph[i].w, distance(vW, uSph[i].xyz))); m *= s; }
+  if (uSph[0].w > 0.) { float s = 0.; for (int i=0;i<12;i++) if (uSph[i].w > 0.) s = max(s, 1.-smoothstep(uSph[i].w*.55, uSph[i].w, distance(vW, uSph[i].xyz))); m *= s; }
   return m; }`;
   const mats = {};
   const makeMat = (kind, on, lift = 0) => {
@@ -246,7 +247,7 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : '
     return res ? { part: res.object.userData.part, y: res.point.y, z: res.point.z, x: res.point.x } : null;
   };
   const regionOf = ({ part, y, x, z }) => {
-    for (const id of ['head', 'shoulder', 'back', 'thigh', 'leg', 'arm']) if ((part.layer === 'skeleton' ? VIEWS[id].bones : VIEWS[id].on).test(part.name)) return id;
+    for (const id of ['head', 'shoulder', 'back', 'thigh', 'lower', 'arm']) if ((part.layer === 'skeleton' ? VIEWS[id].bones : VIEWS[id].on).test(part.name)) return id;
     if (Math.abs(x) > 0.2 && y < 1.25) return 'arm';
     if (y > 1.47) return 'head';
     if (y > 1.22 && (Math.abs(x) > 0.11 || z < 0)) return 'shoulder';
