@@ -1,0 +1,126 @@
+/* Hawke & Co Physiotherapy. All wording comes from hawkeandcophysio.com. */
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const BOOK = 'https://book.nookal.com/bookings/book/9dE4287f-0Fb8-E4F8-E36F-e089E343b9D7';
+  const NOOKAL = BOOK + '/location/YFBSS';
+  const TEAM = {
+    anthony: { first: 'Anthony', name: 'Anthony Hawke', url: NOOKAL, c: '#f6bb00', t: '#000', base: 'A sports physiotherapist with a Master in Sports Physiotherapy. His special interests are lower back pain and hamstring and thigh injuries in sport.' },
+    james: { first: 'James', name: 'James Murphy', url: BOOK + '/practitioner/17', c: '#0099dc', t: '#000', base: 'Has a special interest in endurance sports and overload injuries.' },
+    michelle: { first: 'Michelle', name: 'Michelle Lieu', url: BOOK + '/practitioner/15', c: '#ec0005', t: '#fff', base: 'Focuses on headache, migraine and upper limb care.' }
+  };
+  const link = id => (TEAM[id] ? TEAM[id].url : NOOKAL);
+  $$('[data-nookal]').forEach(a => { a.href = link(a.dataset.nookal); });
+
+  const REGIONS = [
+    { id: 'head', label: 'Headache & migraine', who: 'michelle', list: ['Headache', 'Migraine', 'Watson Headache Approach'], why: 'Certified in the Watson Headache Approach, one of few in Adelaide.' },
+    { id: 'shoulder', label: 'Shoulder', who: 'michelle', list: ['Shoulder instability', 'Rotator cuff related pain'], why: 'Clear education, gentle hands on care, and graded strength and mobility.' },
+    { id: 'arm', label: 'Wrist & upper limb', who: 'michelle', list: ['Carpal tunnel syndrome', 'Upper limb care'], why: 'Clear education, gentle hands on care, and graded strength and mobility.' },
+    { id: 'back', label: 'Lower back', who: 'anthony', list: ['Lower back pain'], why: 'Thorough assessment, clear education, manual therapy when useful, and strength based rehab.' },
+    { id: 'thigh', label: 'Hamstring & thigh', who: 'anthony', list: ['Hamstring injuries in sport', 'Thigh injuries in sport'], why: 'Thorough assessment, clear education, manual therapy when useful, and strength based rehab.' },
+    { id: 'leg', label: 'Overload injuries', who: 'james', list: ['Overload injuries', 'Endurance sports'], why: 'Works backwards through strength, mechanics, and training load.' },
+    { id: 'postop', label: 'Post-surgical rehab', list: ['Goal-centred planning', 'Targeted movement and strength restoration', 'Education for recovery at home'], text: 'We provide a clear, personalised plan tailored to your surgery, lifestyle, and goals.' },
+    { id: 'persistent', label: 'Chronic pain', list: ['Comprehensive assessments', 'Clear education', 'Personalised care plans'], text: 'We take the time to understand the full picture: physical, emotional, and lifestyle factors that might be contributing to your pain.' }
+  ];
+  const GOALS = [
+    { label: 'Getting back to sport' }, { label: 'Returning to work' }, { label: 'Moving comfortably again' },
+    { label: 'Strength training', who: 'anthony' }, { label: 'Endurance sports', who: 'james' }, { label: 'Not sure yet' }
+  ];
+
+  /* menu */
+  const burger = $('#burger'), drawer = $('#drawer');
+  const menu = o => { drawer.hidden = !o; burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
+  burger.onclick = () => menu(drawer.hidden); drawer.onclick = e => { if (e.target.closest('a')) menu(false); };
+  const links = $$('.nav__links a');
+  const spy = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && links.forEach(a => a.classList.toggle('is-on', a.hash === '#' + e.target.id))), { rootMargin: '-45% 0px -50% 0px' });
+  ['top', ...links.map(a => a.hash.slice(1))].forEach(id => { const t = document.getElementById(id); if (t) spy.observe(t); });
+  $('#year').textContent = new Date().getFullYear();
+
+  /* anatomy */
+  const anat = $('#where'), stage = $('#stage'), panel = $('#panel'), list = $('#regions'), pins = $('#pins'), nameEl = $('#muscleName');
+  let viewer = null, region = null, shown = '';
+  const colour = r => (r.who ? TEAM[r.who].c : '#fff');
+  REGIONS.forEach(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.region = r.id; b.textContent = r.label; b.setAttribute('aria-pressed', 'false'); b.style.setProperty('--rc', colour(r)); list.append(b);
+    if (r.who) { const d = document.createElement('div'); d.className = 'pin'; d.dataset.pin = r.id; d.style.setProperty('--rc', colour(r)); d.hidden = true; d.innerHTML = `<button type="button" data-region="${r.id}" aria-label="${r.label}" title="${r.label}"></button>`; pins.append(d); }
+  });
+  const drawPanel = r => {
+    if (!r) { panel.innerHTML = `<div class="card"><div class="card__in"><h3>Not sure where to start?</h3><p style="margin-top:8px">Two quick questions, then we’ll suggest who to see.</p><button class="btn btn--red" data-find>Find the right clinician for you</button></div></div>`; return; }
+    const p = TEAM[r.who];
+    panel.innerHTML = `<div class="card" style="--cc:${p ? p.c : '#000'};--ct:${p ? p.t : '#fff'}">
+      ${p ? `<div class="card__who"><img src="assets/img/${r.who}-cut.webp" alt="" width="780" height="1000"><div><b>${p.name}</b><span>${r.why}</span></div></div>` : ''}
+      <div class="card__in"><h3>${r.label}</h3><ul>${r.list.map(x => `<li>${x}</li>`).join('')}</ul>${r.text ? `<p>${r.text}</p>` : ''}
+      <a class="btn btn--red" href="${link(r.who)}" target="_blank" rel="noopener">${p ? 'Book with ' + p.first : 'Book now'}</a>
+      ${p ? '' : '<button class="card__alt" data-find>Find the right clinician for you</button>'}</div></div>`;
+  };
+  const pick = (id, { from3d = false } = {}) => {
+    region = REGIONS.find(r => r.id === id) || null;
+    $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id)));
+    anat.classList.toggle('has-region', !!region); drawPanel(region);
+    if (viewer) { region ? viewer.select(id) : viewer.reset(); }
+    if (region && !from3d) { const b = $(`[data-region="${id}"]`, list); if (b && list.scrollWidth > list.clientWidth) list.scrollTo({ left: b.offsetLeft - 24, behavior: calm ? 'auto' : 'smooth' }); }
+  };
+  anat.addEventListener('click', e => {
+    const r = e.target.closest('[data-region]'); if (r) return pick(r.dataset.region);
+    const l = e.target.closest('[data-layer]'); if (l) { $$('[data-layer]').forEach(b => b.setAttribute('aria-pressed', String(b === l))); viewer && viewer.setLayer(l.dataset.layer); return; }
+    const t = e.target.closest('[data-turn]'); if (t) { t.dataset.turn === 'reset' ? pick(null) : viewer && viewer.turn(t.dataset.turn); }
+  });
+  drawPanel(null);
+  const load = async () => {
+    try {
+      const { mountAnatomy } = await import('./anatomy.js?v=4');
+      viewer = mountAnatomy({
+        stage, reduceMotion: calm, getInset: () => (innerWidth > 1040 ? Math.max(0, stage.getBoundingClientRect().right - panel.getBoundingClientRect().left) : 0),
+        onReady() { anat.classList.add('is-live'); $$('.pin').forEach(p => { p.hidden = false; }); viewer.setPins($$('.pin')); if (region) viewer.select(region.id); },
+        onProgress(k) { $('#load').textContent = `Loading 3D anatomy ${Math.min(99, Math.round(k * 100))}%`; },
+        onFail() { $('#load').remove(); $('.anat__tools').remove(); $('.anat__sub').textContent = 'Choose an area to see who can help.'; },
+        onName(n) { if (n !== shown) { shown = n; nameEl.textContent = n || ''; } },
+        onPick(id) { if (id && (!region || region.id !== id)) pick(id, { from3d: true }); }
+      });
+    } catch (e) { $('#load')?.remove(); }
+  };
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); load(); } }, { rootMargin: '900px' }).observe(anat);
+
+  /* puzzle */
+  const puzzle = $('#puzzle');
+  new IntersectionObserver(([e], o) => { if (e.isIntersecting) { puzzle.classList.add('is-in'); o.disconnect(); } }, { threshold: 0.45 }).observe(puzzle);
+  $$('#pieceList [data-piece]').forEach(d => { d.onpointerenter = () => { puzzle.dataset.on = d.dataset.piece; }; d.onpointerleave = () => { delete puzzle.dataset.on; }; });
+
+  /* find the right clinician: two questions, then a suggestion */
+  const dlg = $('#find'), body = $('#findBody'); let q = {}, back = null;
+  const head = (step, t) => `<p class="find__step">${step}</p><h2 id="findTitle" tabindex="-1">${t}</h2>`;
+  const show = html => { body.innerHTML = html; dlg.scrollTop = 0; $('h2', body).focus({ preventScroll: true }); };
+  const ask1 = () => show(head('Question 1 of 2', 'What’s bothering you?') + `<div class="opts">${[...REGIONS, { id: 'none', label: 'Not sure, or something else' }].map(r => `<button data-a1="${r.id}">${r.label}</button>`).join('')}</div>`);
+  const ask2 = () => show(head('Question 2 of 2', 'What do you want to get back to?') + `<div class="opts">${GOALS.map((g, i) => `<button data-a2="${i}">${g.label}</button>`).join('')}</div><button class="find__back" data-back="1">Back</button>`);
+  const result = () => {
+    const r = REGIONS.find(x => x.id === q.r), g = GOALS[q.g], id = (r && r.who) || g.who;
+    const why = id && (r && r.who === id ? r.why : TEAM[id].base);
+    const rest = Object.keys(TEAM).filter(k => k !== id).map(k => `<a href="${TEAM[k].url}" target="_blank" rel="noopener"><b>${TEAM[k].name}</b>${TEAM[k].base}</a>`).join('');
+    show(id ? head('Our suggestion', `Start with ${TEAM[id].first}.`) + `<div class="match"><div class="match__top" style="--c:${TEAM[id].c};--t:${TEAM[id].t}"><img src="assets/img/${id}-cut.webp" alt="" width="780" height="1000"><div><h3>${TEAM[id].name}</h3><p>${why}</p><a class="btn btn--black" href="${TEAM[id].url}" target="_blank" rel="noopener">Book with ${TEAM[id].first}</a></div></div><div class="match__rest">${rest}</div></div><button class="find__back" data-back="2">Back</button>`
+      : head('Our suggestion', 'Any of our physios can start you off.') + `<p style="margin:14px 0 18px">Each client undergoes a personalised assessment, leading to a custom treatment plan.</p><a class="btn btn--red btn--lg" href="${NOOKAL}" target="_blank" rel="noopener">See all physios and times</a><div class="match__rest" style="margin-top:20px">${rest}</div><button class="find__back" data-back="2">Back</button>`);
+  };
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-find]'); if (!f) return;
+    back = f; menu(false); q = {}; dlg.showModal(); document.documentElement.style.overflow = 'hidden';
+    if (region && f.closest('#panel')) { q.r = region.id; ask2(); } else ask1();
+  });
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg || e.target.closest('#findClose')) return dlg.close();
+    const a = e.target.closest('[data-a1]'), b = e.target.closest('[data-a2]'), k = e.target.closest('[data-back]');
+    if (a) { q.r = a.dataset.a1; ask2(); } else if (b) { q.g = +b.dataset.a2; result(); } else if (k) { k.dataset.back === '1' ? ask1() : ask2(); }
+  });
+  dlg.addEventListener('close', () => { document.documentElement.style.overflow = ''; if (back && document.contains(back)) back.focus({ preventScroll: true }); });
+
+  /* film: some phones block autoplay, so it also starts on the first tap or scroll */
+  const film = $('#film'), fp = $('#filmPause'); let held = calm;
+  const sync = () => { fp.textContent = film.paused ? 'Play video' : 'Pause video'; fp.setAttribute('aria-pressed', String(film.paused)); };
+  const go = () => { if (!held && film.paused) film.play().catch(() => {}); };
+  film.muted = true; film.onplay = film.onpause = sync;
+  fp.onclick = e => { e.stopPropagation(); held = !film.paused; held ? film.pause() : film.play().catch(() => {}); };
+  if (calm) { film.removeAttribute('autoplay'); film.pause(); } else { go(); ['pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, go, { passive: true })); }
+  sync();
+
+  const top = () => scrollTo({ top: 0, behavior: 'instant' });
+  if (!location.hash) { top(); addEventListener('pageshow', top); }
+})();
