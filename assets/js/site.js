@@ -78,14 +78,14 @@
     wrote = text; loose = as; close = view || id;
     region = REGIONS.find(r => r.id === id) || null;
     $$('button', list).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.region === id && !loose)));
-    anat.classList.toggle('has-region', !!region); drawPanel(region);
+    anat.classList.toggle('has-region', !!region); drawPanel(region); $$('[data-turn]').forEach(b => b.setAttribute('aria-pressed', 'false'));
     if (viewer) { region ? viewer.select(close) : viewer.reset(); }
   };
   anat.addEventListener('click', e => {
     const r = e.target.closest('[data-region]');
-    if (r) { pick(r.dataset.region); if (innerWidth <= 1040) toBody(); return; }
+    if (r) { if (r.getAttribute('aria-pressed') === 'true') return pick(null); pick(r.dataset.region); if (innerWidth <= 1040) toBody(); return; }
     const l = e.target.closest('[data-layer]'); if (l) { $$('[data-layer]').forEach(b => b.setAttribute('aria-pressed', String(b === l))); viewer && viewer.setLayer(l.dataset.layer); return; }
-    const t = e.target.closest('[data-turn]'); if (t) { t.dataset.turn === 'reset' ? pick(null) : viewer && viewer.turn(t.dataset.turn); }
+    const t = e.target.closest('[data-turn]'); if (t) { $$('[data-turn]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); viewer && viewer.turn(t.dataset.turn); }
   });
   function toBody() {
     const spot = () => (innerWidth > 1040 ? anat : stage).getBoundingClientRect().top + scrollY - $('#nav').offsetHeight - (innerWidth > 1040 ? 0 : 8);
@@ -103,7 +103,7 @@
   }
   const load = async () => {
     try {
-      const { mountAnatomy } = await import('./anatomy.js?v=7');
+      const { mountAnatomy } = await import('./anatomy.js?v=9');
       viewer = mountAnatomy({
         stage, reduceMotion: calm,
         onReady() { anat.classList.add('is-live'); if (region) viewer.select(close); },

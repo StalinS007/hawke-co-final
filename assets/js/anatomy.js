@@ -8,34 +8,41 @@ import { RoomEnvironment } from '../vendor/three/RoomEnvironment.js';
 
 const rx = list => new RegExp(list, 'i');
 
-/* Which structures each area lights up, what is lifted out of the way, and where the camera goes.
+/* What each area lights up, layer by layer, and where the camera goes.
+   on: muscles (both muscle layers), keep: outer muscles that stay in the deep view, bones: skeleton view, skin: bones lit in the muscle views
+   band: [from, to] height in metres, so only the part that matters lights up; spots: joints, as [x, y, z, radius]
+   face: the side the area sits on, so it glows through the body when seen from the other side
    view: [target y, distance, angle in degrees (0 front, 180 back), height offset, target x] */
+const KNEES = [[0.08, 0.45, 0, 0.15], [-0.08, 0.45, 0, 0.15]];
+const JOINTS = [[0.17, 1.37, -0.01, 0.13], [-0.17, 1.37, -0.01, 0.13], [0.11, 0.87, 0, 0.13], [-0.11, 0.87, 0, 0.13], [0.08, 0.45, 0, 0.13], [-0.08, 0.45, 0, 0.13]];
 export const VIEWS = {
-  head: { on: rx('splenius capitis|semispinalis capitis|obliquus capitis|rectus capitis|descending part of .* trapezius|sternocleidomastoid|temporalis|levator scapulae|masseter'),
-    pin: [0.075, 1.61, 0.02], view: [1.56, 0.86, 142, 0.06, 0] },
-  shoulder: { on: rx('deltoid|supraspinatus|infraspinatus|teres minor|teres major|subscapularis'), lift: rx('trapezius'),
-    pin: [0.185, 1.4, 0.02], view: [1.35, 0.95, 208, 0.1, -0.06] },
-  arm: { on: rx('flexor carpi|flexor digitorum superficialis|flexor digitorum profundus|flexor pollicis|palmaris|pronator|flexor retinaculum|pollicis|digiti minimi of .* hand|interossei of .* hand|lumbricals of .* hand|brachioradialis|extensor carpi|extensor digitorum$|extensor digiti'),
-    pin: [-0.25, 0.98, 0.05], view: [0.99, 1.0, -26, 0.05, -0.2] },
-  back: { on: rx('iliocostalis lumborum|iliocostalis thoracis|longissimus thoracis|multifidus lumborum|spinalis thoracis|quadratus lumborum|lumbar vertebra|sacrum'),
-    lift: rx('latissimus|thoracolumbar|trapezius|serratus posterior|rhomboid'),
-    pin: [0, 1.08, -0.1], view: [1.12, 1.12, 196, 0.08, 0] },
-  thigh: { on: rx('semitendinosus|semimembranosus|biceps femoris'),
-    pin: [0.09, 0.66, -0.08], view: [0.68, 1.12, 162, 0.04, 0] },
-  leg: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus|flexor hallucis longus'),
-    pin: [-0.1, 0.32, 0.03], view: [0.3, 1.0, 222, 0.06, 0] },
-  postop: { xray: true, view: [0.83, 3.42, 28, 0.05, 0] },
-  persistent: { whole: true, view: [0.83, 3.42, -24, 0.05, 0] },
+  head: { on: rx('frontalis|temporalis|splenius|semispinalis c|obliquus capitis|rectus capitis|longissimus capitis|descending part of .*trapezius|sternocleidomastoid|levator scapulae|masseter'),
+    keep: rx('temporalis|frontalis'), bones: rx('occipital|parietal|temporal bone|frontal bone|sphenoid|^atlas|^axis|disk of axis|cervical vertebra'), band: [1.485, 2], view: [1.36, 1.62, 72, 0.12, 0] },
+  shoulder: { on: rx('deltoid|supraspinatus|infraspinatus|teres minor|teres major|subscapularis'), keep: rx('infraspinatus|teres'),
+    bones: rx('scapula|clavicle|humerus'), band: [1.2, 2], view: [1.2, 1.9, 128, 0.12, 0.03] },
+  arm: { on: rx('flexor carpi|flexor digitorum superficialis|flexor digitorum profundus|flexor pollicis|palmaris|pronator|supinator|extensor indicis|flexor retinaculum|pollicis|digiti minimi of .*hand|interossei of .*hand|lumbricals of .*hand|brachioradialis|extensor carpi|extensor digitorum$|extensor digiti'),
+    bones: rx('radius|ulna|scaphoid|lunate|pisiform|hamate|capitate|trapezium|trapezoid|metacarpal|finger|thumb'), view: [1.04, 1.85, -48, 0.1, -0.1] },
+  back: { on: rx('iliocostalis|longissimus thoracis|multifidus|spinalis thoracis|quadratus lumborum|rotatores|thoracolumbar|latissimus'),
+    bones: rx('lumbar vertebra|sacrum|twelfth thoracic'), band: [0.9, 1.17], spots: [[0, 1.05, -0.08, 0.17]], face: 180, view: [1.06, 2.0, 146, 0.12, 0] },
+  thigh: { on: rx('semitendinosus|semimembranosus|biceps femoris'), keep: rx('semimembranosus|long head of .*biceps femoris'), bones: rx('femur'), face: 180, view: [0.76, 2.0, 134, 0.08, 0] },
+  leg: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus|flexor hallucis longus|flexor digitorum longus|plantaris|popliteus'),
+    keep: rx('soleus|calcaneal'), bones: rx('tibia|fibula|calcaneus|talus|metatarsal'), view: [0.48, 1.9, 122, 0.1, 0] },
+  postop: { all: true, spots: JOINTS, view: [0.86, 3.1, 34, 0.06, 0] },
+  persistent: { all: true, amp: 0.6, view: [0.86, 3.1, -34, 0.06, 0] },
   /* closer areas, used when someone writes the exact spot */
-  quad: { on: rx('rectus femoris|vastus|sartorius'), view: [0.7, 1.12, 24, 0.04, 0] },
-  neck: { on: rx('sternocleidomastoid|scalenus|levator scapulae|splenius|semispinalis c|multifidus cervicis|descending part of .*trapezius|cervical vertebra|^atlas|^axis'), view: [1.47, 0.86, 150, 0.08, 0] },
-  upperback: { on: rx('trapezius|rhomboid|iliocostalis thoracis|longissimus thoracis|semispinalis thoracis'), view: [1.3, 1.06, 190, 0.08, 0] },
-  hip: { on: rx('gluteus|piriformis|tensor fasciae|iliotibial|psoas|iliacus|pectineus|adductor (longus|brevis|magnus)|gracilis'), view: [0.88, 1.12, 142, 0.05, 0] },
-  knee: { on: rx('patella|popliteus|^(left |right )?(femur|tibia)$'), lift: rx('vastus|rectus femoris|sartorius|gracilis|iliotibial'), view: [0.47, 0.82, 26, 0.05, 0] },
-  lower: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus'), view: [0.3, 1.0, 222, 0.06, 0] },
-  foot: { on: rx('of (left |right )?foot|hallucis|calcaneal tendon|calcaneus|talus|navicular|cuboid|cuneiform|metatarsal|toe|flexor digitorum brevis'), view: [0.1, 0.72, 40, 0.28, 0] }
+  quad: { on: rx('rectus femoris|vastus|sartorius'), bones: rx('femur|patella'), face: 0, view: [0.76, 2.0, 42, 0.08, 0] },
+  neck: { on: rx('sternocleidomastoid|scalenus|levator scapulae|splenius|semispinalis c|multifidus cervicis|iliocostalis cervicis|longissimus c|hyoid|descending part of .*trapezius'),
+    bones: rx('cervical vertebra|^atlas|^axis|disk of axis'), view: [1.33, 1.6, 112, 0.14, 0] },
+  upperback: { on: rx('trapezius|rhomboid|iliocostalis thoracis|longissimus thoracis|semispinalis thoracis|multifidus thoracis|rotatores|serratus posterior superior'),
+    bones: rx('thoracic vertebra|scapula'), band: [1.17, 1.46], face: 180, view: [1.22, 1.9, 148, 0.12, 0] },
+  hip: { on: rx('gluteus|piriformis|gemellus|obturator|quadratus femoris|tensor fasciae|iliotibial|psoas|iliacus|pectineus|adductor (longus|brevis|magnus)|gracilis'),
+    bones: rx('hip bone|sacrum|femur'), band: [0.7, 1.06], view: [0.9, 1.95, 112, 0.1, 0] },
+  knee: { all: true, spots: KNEES, view: [0.6, 1.8, 38, 0.08, 0] },
+  lower: { on: rx('gastrocnemius|soleus|calcaneal tendon|tibialis|fibularis|extensor hallucis longus|extensor digitorum longus|flexor hallucis longus|flexor digitorum longus|plantaris'),
+    keep: rx('soleus|calcaneal'), bones: rx('tibia|fibula'), band: [0.07, 0.6], view: [0.48, 1.9, 122, 0.1, 0] },
+  foot: { all: true, band: [-1, 0.115], view: [0.3, 1.5, 46, 0.2, 0] }
 };
-const HOME = [0.83, 3.75, 14, 0.05, 0];
+const HOME = [0.83, 3.75, 24, 0.05, 0];
 
 /* Fibre direction for the broad, flat muscles, where the longest axis is not the fibre axis (left side). */
 const FIBRES = [
@@ -53,7 +60,7 @@ const niceName = n => n.replace(/ \(2\)$/, '').replace(/^Set of /i, '')
 export function mountAnatomy({ stage, onPick, onName, onReady, onFail, onProgress, getInset, reduceMotion }) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
   } catch (e) { onFail(e); return null; }
   const coarse = matchMedia('(pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.75 : 2));
@@ -84,16 +91,22 @@ export function mountAnatomy({ stage, onPick, onName, onReady, onFail, onProgres
   controls.minPolarAngle = Math.PI * 0.28; controls.maxPolarAngle = Math.PI * 0.66; controls.rotateSpeed = 0.75;
   canvas.style.touchAction = 'pan-y'; // vertical swipes still scroll the page
 
-  const uni = { uFocus: { value: 0 }, uPulse: { value: 0 }, uAmp: { value: 1 } };
+  const uni = { uFocus: { value: 0 }, uPulse: { value: 0 }, uAmp: { value: 1 }, uBand: { value: new THREE.Vector2(-9, 9) }, uSph: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uThru: { value: 0 } };
+  // Only the part of a muscle or bone that belongs to the area lights up, with a soft edge.
+  const ZONE = `uniform vec2 uBand; uniform vec4 uSph[6]; varying vec3 vW;
+float zone(){ float m = smoothstep(uBand.x-.03, uBand.x+.03, vW.y)*(1.-smoothstep(uBand.y-.03, uBand.y+.03, vW.y));
+  if (uSph[0].w > 0.) { float s = 0.; for (int i=0;i<6;i++) if (uSph[i].w > 0.) s = max(s, 1.-smoothstep(uSph[i].w*.55, uSph[i].w, distance(vW, uSph[i].xyz))); m *= s; }
+  return m; }`;
   const mats = {};
   const makeMat = (kind, on, lift = 0) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'bone' ? 0.62 : 0.46, metalness: 0, side: THREE.DoubleSide, polygonOffset: !!lift, polygonOffsetFactor: 0, polygonOffsetUnits: -lift });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFib;\nvarying vec3 vFib;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFib = aFib;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFib;\nvarying vec3 vFib, vW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFib = aFib; vW = (modelMatrix*vec4(transformed, 1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uFocus, uPulse, uAmp; varying vec3 vFib;
+${ZONE}
 float hh(vec2 p){ p = fract(p*vec2(123.34, 345.45)); p += dot(p, p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
 float vn3(vec3 p){ float z=floor(p.z), f=fract(p.z); f=f*f*(3.-2.*f); return mix(vn(p.xy+z*17.17), vn(p.xy+(z+1.)*17.17), f); }
@@ -108,9 +121,9 @@ ${kind === 'bone' ? 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.18))*vec3(.
 float g = dot(diffuseColor.rgb, vec3(.35,.5,.15));
 vec3 plaster = clamp(vec3(.80,.785,.765) + (g-.34)*vec3(.62,.6,.58), 0., 1.);
 diffuseColor.rgb = mix(diffuseColor.rgb, plaster, mix(${kind === 'bone' ? '.2' : '.34'}, .97, uFocus));
-${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.0,.003)*(.55+g*1.1), uFocus*uAmp*(.66+.34*uPulse));' : ''}`)
+${on ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62,.0,.003)*(.55+g*1.1), uFocus*uAmp*(.66+.34*uPulse)*zone());' : ''}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
+${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse*zone();' : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { float hgt = rel*${kind === 'bone' ? '.0007' : 'mix(.0016,.0006,pale)'};
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
@@ -123,13 +136,19 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
   };
   for (const k of ['bone', 'muscle']) { mats[k] = makeMat(k, false); mats[k + 'On'] = makeMat(k, true); }
   // The rectus sits just under a pale sheath; draw it in front, as anatomy charts do.
-  const rectus = makeMat('muscle', false, 1900), alba = makeMat('bone', false, 2300);
-  // x-ray: outer muscles become a faint shell so the skeleton reads through
-  const ghost = new THREE.MeshBasicMaterial({ color: 0x9a2a22, transparent: true, opacity: 0.045, depthWrite: false, side: THREE.FrontSide });
+  const rectus = makeMat('muscle', false, 1900), rectusOn = makeMat('muscle', true, 1900), alba = makeMat('bone', false, 2300);
+  // skeleton view: outer muscles become a faint shell so the bones read through
+  const ghost = new THREE.MeshBasicMaterial({ color: 0x9a7d76, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.FrontSide });
 
-  const parts = []; const pickables = [];
+  // seen from the other side, the area glows through whatever is in front of it (once per pixel, so overlaps stay even)
+  const through = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -40,
+    stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+    vertexShader: 'varying vec3 vW; void main(){ vW = (modelMatrix*vec4(position,1.)).xyz; vec4 mv = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*mv; }',
+    fragmentShader: `uniform float uThru, uFocus, uPulse; ${ZONE} void main(){ float a = zone(); if (a < .02) discard; gl_FragColor = vec4(.93,.08,.07, a*uThru*uFocus*(.6+.4*uPulse)); }` });
+
+  const parts = [];
   let layer = 'muscles', region = null, hint = null, alive = false, dirty = true, visible = false;
-  let idle = !reduceMotion, tween = null, focusTo = 0, since = 0, sway = 1, w = 1, h = 1, zoom = 1, free = 1;
+  let idle = !reduceMotion, tween = null, focusTo = 0, since = 0, sway = 1, w = 1, h = 1, zoom = 1, free = 1, cur = HOME;
   const tmp = new THREE.Vector3(), tgt = new THREE.Vector3();
 
   const camFrom = v => {
@@ -139,23 +158,35 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
   };
   const polar = (p, t) => { const s = new THREE.Spherical().setFromVector3(tmp.copy(p).sub(t)); return s; };
   const flyTo = (v, ms = 1100) => {
+    cur = v;
     const { t, p } = camFrom(v); const a = polar(camera.position, controls.target), b = polar(p, t);
     let dθ = b.theta - a.theta; dθ = ((dθ + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
     tween = { t0: performance.now(), ms: reduceMotion ? 1 : ms, a, b, dθ, f: controls.target.clone(), t }; dirty = true;
   };
 
+  const lit = (q, v) => {
+    if (!v) return false; if (v.all) return true;
+    if (q.layer === 'skeleton') { const m = layer === 'skeleton' ? v.bones : v.skin; return !!m && m.test(q.name); }
+    return layer !== 'skeleton' && v.on.test(q.name);
+  };
   const paint = () => {
-    const v = VIEWS[region || hint] || null; const xray = v && v.xray;
+    const v = VIEWS[region || hint] || null;
     for (const q of parts) {
-      const bone = q.layer === 'skeleton'; const on = !!(v && (v.whole ? !bone : v.on && v.on.test(q.name)));
+      const bone = q.layer === 'skeleton', on = lit(q, v);
       let show = true, mat = bone ? (on ? mats.boneOn : mats.bone) : (on ? mats.muscleOn : mats.muscle);
-      if (/rectus abdominis/i.test(q.name)) { if (!on) mat = rectus; } else if (q.name === 'Linea alba') mat = alba;
-      if (layer === 'skeleton' || xray) { if (!bone) { mat = ghost; show = q.layer === 'superficial muscles'; } }
-      else if (layer === 'deep') { if (q.layer === 'superficial muscles' && !on) show = false; }
-      if (v && v.lift && v.lift.test(q.name)) show = false;
+      if (/rectus abdominis/i.test(q.name)) mat = on ? rectusOn : rectus; else if (q.name === 'Linea alba') mat = alba;
+      if (layer === 'skeleton') { if (!bone) { mat = ghost; show = q.layer === 'superficial muscles'; } }
+      else if (layer === 'deep' && q.layer === 'superficial muscles' && !(v && v.keep && v.keep.test(q.name))) show = false;
       q.mesh.visible = show; q.mesh.material = mat; q.pick = show && mat !== ghost;
+      q.back = !!(v && v.face !== undefined && on && show && mat !== ghost);
+      if (q.back && !q.thru) { q.thru = new THREE.Mesh(q.mesh.geometry, through); q.thru.matrixAutoUpdate = false; q.thru.matrix.copy(q.mesh.matrix); q.thru.renderOrder = 5; q.mesh.parent.add(q.thru); q.thru.updateMatrixWorld(true); }
+      if (q.thru) q.thru.visible = q.back;
     }
-    focusTo = v ? (region ? 1 : 0.75) : 0; uni.uAmp.value = v && v.whole ? 0.6 : 1; dirty = true;
+    if (v) {
+      uni.uBand.value.set(...(v.band || [-9, 9]));
+      uni.uSph.value.forEach((u, i) => { const p = v.spots && v.spots[i]; p ? u.set(...p) : u.set(0, 0, 0, 0); });
+    }
+    focusTo = v ? (region ? 1 : 0.75) : 0; uni.uAmp.value = v && v.amp || 1; dirty = true;
   };
 
   const pins = new Map();
@@ -183,15 +214,17 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
     }
     if (Math.abs(uni.uFocus.value - focusTo) > 0.004) { uni.uFocus.value += (focusTo - uni.uFocus.value) * (reduceMotion ? 1 : 0.1); dirty = true; } else if (uni.uFocus.value !== focusTo) { uni.uFocus.value = focusTo; dirty = true; }
     // the chosen area pulses red about once every second and a half; a steady red if the visitor prefers less motion
-    if (region && !reduceMotion) { uni.uPulse.value = 0.5 - 0.5 * Math.cos((now - since) / 1500 * Math.PI * 2); ghost.opacity = 0.045 + 0.09 * uni.uPulse.value; dirty = true; }
-    else if (uni.uPulse.value !== (region ? 0.7 : 0.25)) { uni.uPulse.value = region ? 0.7 : 0.25; ghost.opacity = 0.05; dirty = true; }
+    if (region && !reduceMotion) { uni.uPulse.value = 0.5 - 0.5 * Math.cos((now - since) / 1500 * Math.PI * 2); dirty = true; }
+    else if (uni.uPulse.value !== (region ? 0.7 : 0.25)) { uni.uPulse.value = region ? 0.7 : 0.25; dirty = true; }
     // at rest the body only sways, so it never pulls attention from the choices
     const az = controls.getAzimuthalAngle(); if (az > 0.5) sway = 1; else if (az < -0.32) sway = -1;
     controls.autoRotate = idle && !tween && !region && !hint; controls.autoRotateSpeed = 0.45 * sway;
     if (controls.update() || controls.autoRotate) dirty = true;
     if (!dirty) return;
     dirty = false; rig.position.copy(controls.target); rig.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z), 0));
-    const dz = camera.position.distanceToSquared(controls.target); rectus.polygonOffsetUnits = -12000 / dz; alba.polygonOffsetUnits = -15000 / dz;
+    const dz = camera.position.distanceToSquared(controls.target); rectus.polygonOffsetUnits = rectusOn.polygonOffsetUnits = -12000 / dz; alba.polygonOffsetUnits = -15000 / dz;
+    const fv = VIEWS[region || hint];
+    if (fv && fv.face !== undefined) { const d = Math.cos(controls.getAzimuthalAngle() - THREE.MathUtils.degToRad(fv.face)); uni.uThru.value = 0.36 * THREE.MathUtils.smoothstep(-d, -0.15, 0.55); } else uni.uThru.value = 0;
     renderer.render(scene, camera); placePins();
   };
   const wake = () => { if (alive && visible) { dirty = true; requestAnimationFrame(frame); } };
@@ -200,7 +233,7 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
     const r = stage.getBoundingClientRect(); if (!r.width || !r.height) return; w = r.width; h = r.height;
     renderer.setSize(w, h, false); const inset = getInset ? getInset() : 0; free = (w - inset) / h; camera.aspect = w / h;
     if (inset) camera.setViewOffset(w, h, inset / 2, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
-    const { t, p } = camFrom(region ? VIEWS[region].view : HOME); tween = null; controls.target.copy(t); camera.position.copy(p); dirty = true;
+    const { t, p } = camFrom(cur); tween = null; controls.target.copy(t); camera.position.copy(p); dirty = true;
   };
   new ResizeObserver(size).observe(stage);
   new IntersectionObserver(([en]) => { const was = visible; visible = en.isIntersecting; if (visible && !was) wake(); }, { rootMargin: '80px' }).observe(stage);
@@ -213,7 +246,7 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
     return res ? { part: res.object.userData.part, y: res.point.y, z: res.point.z, x: res.point.x } : null;
   };
   const regionOf = ({ part, y, x, z }) => {
-    for (const id of ['head', 'shoulder', 'back', 'thigh', 'leg', 'arm']) if (VIEWS[id].on.test(part.name)) return id;
+    for (const id of ['head', 'shoulder', 'back', 'thigh', 'leg', 'arm']) if ((part.layer === 'skeleton' ? VIEWS[id].bones : VIEWS[id].on).test(part.name)) return id;
     if (Math.abs(x) > 0.2 && y < 1.25) return 'arm';
     if (y > 1.47) return 'head';
     if (y > 1.22 && (Math.abs(x) > 0.11 || z < 0)) return 'shoulder';
@@ -267,7 +300,12 @@ ${on ? 'totalEmissiveRadiance += vec3(.34,.0,.0)*uFocus*uAmp*uPulse;' : ''}`)
     // hovering a choice tints that area and turns the body to face it, without zooming
     hint(id) { if (region || hint === (id || null)) return; hint = id && VIEWS[id] ? id : null; paint(); if (hint) { const v = HOME.slice(); v[2] = VIEWS[hint].view[2]; flyTo(v, 900); } else { idle = true; flyTo(HOME, 900); } wake(); },
     setLayer(l) { layer = l; paint(); wake(); },
-    turn(dir) { idle = false; const v = (region ? VIEWS[region].view : HOME).slice(); v[2] = dir === 'back' ? 180 : 0; v[4] = region === 'arm' ? v[4] : 0; flyTo(v); wake(); },
+    // front, back and whole body keep the chosen area lit, and stay slightly side-on so depth reads
+    turn(dir) {
+      idle = false; const v = (region ? VIEWS[region].view : HOME).slice(), side = v[2] < 0 ? -1 : 1;
+      if (dir === 'whole') { v[0] = HOME[0]; v[1] = HOME[1]; v[3] = HOME[3]; v[4] = 0; } else v[2] = side * (dir === 'back' ? 150 : 30);
+      flyTo(v); wake();
+    },
     reset() { region = null; hint = null; idle = !reduceMotion; zoom = 1; paint(); flyTo(HOME); wake(); },
     debug: { parts, camera, controls, renderer, wake, scene, uni }
   };
