@@ -2,6 +2,21 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
+<script>
+/* Preview link closes at 10 pm Adelaide time, 23 December 2026. Remove this block to reopen it. */
+(function () {
+  var end = Date.parse('2026-12-23T22:00:00+10:30');
+  function check() {
+    if (Date.now() < end) return;
+    document.documentElement.style.display = 'none';
+    location.replace('ended.html');
+  }
+  check();
+  setTimeout(check, Math.max(0, end - Date.now()) + 50);
+  document.addEventListener('visibilitychange', check);
+  window.addEventListener('pageshow', check);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacy and acknowledgements | Hawke &amp; Co Physiotherapy</title>
 <meta name="robots" content="noindex, nofollow">
